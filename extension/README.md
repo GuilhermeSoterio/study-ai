@@ -28,8 +28,7 @@ Registra automaticamente no New Age as questões respondidas no QConcursos
   primeiro (botão direito → Extrair tudo).
 - **OneDrive:** evite pastas sincronizadas (`OneDrive\Documentos`). Se for usar,
   clique com o botão direito na pasta → *Sempre manter neste dispositivo*.
-  O mais simples é extrair em `C:
-ew-age-extensao`.
+  O mais simples é extrair em `C:\new-age-extensao`.
 
 ## Atualizar
 
