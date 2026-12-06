@@ -628,6 +628,10 @@ document.addEventListener('click', (e) => {
       processBlock(block, isCorrect, optionAtClick);
     } else if (tries >= maxTries) {
       clearInterval(iv);
+      // Sem veredito: o QConcursos não mostrou "Você acertou/errou" (sem login no
+      // QC, limite de questões grátis, ou a página mudou). Avisa em vez de falhar calado.
+      console.log('[StudyBI] Sem resultado após Responder. Trecho do bloco:', (block.innerText || '').slice(-400));
+      showToast('⚠️ StudyBI: o QConcursos não mostrou "Você acertou/errou" — nada registrado', '#f59e0b');
     }
   }, 300);
 }, true);
