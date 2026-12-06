@@ -1,4 +1,5 @@
 // StudyBI · QConcursos content script
+console.log('[StudyBI] extensão ativa em', location.href);
 // Detecta respostas e envia para o Supabase do StudyBI
 
 const SESSION_KEY = 'studybi_logged';
@@ -613,7 +614,12 @@ document.addEventListener('click', (e) => {
 
   // Ancora no bloco DESTA questão (a partir do botão clicado).
   const block = findQuestionBlock(el);
-  if (!block) return; // sem bloco identificado, não arrisca registrar errado
+  if (!block) {
+    // Sem bloco identificado, não arrisca registrar errado — mas avisa.
+    console.log('[StudyBI] Responder clicado, mas a questão não foi encontrada em volta do botão.', location.href);
+    showToast('⚠️ StudyBI: cliquei em Responder mas não achei a questão nesta página', '#f59e0b');
+    return;
+  }
   const optionAtClick = selectedOption; // salva opção selecionada no momento
 
   // Faz polling do PRÓPRIO bloco até o resultado de correção aparecer (~6s).
