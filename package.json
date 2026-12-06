@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "pack:extension": "node scripts/pack-extension.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

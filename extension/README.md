@@ -1,0 +1,44 @@
+# Extensão New Age · QConcursos
+
+Registra automaticamente no New Age as questões respondidas no QConcursos
+(sessões, questões, erros e, opcionalmente, flashcards).
+
+## Instalar em qualquer máquina
+
+1. Baixe **https://study-ai-snowy.vercel.app/extension.zip** e extraia numa pasta
+   que não vá ser apagada (ex.: `Documentos\new-age-extensao`).
+   - Alternativa: `git clone` do repositório e use a pasta `extension/`.
+2. No Chrome, abra `chrome://extensions`.
+3. Ligue o **Modo do desenvolvedor** (canto superior direito).
+4. Clique em **Carregar sem compactação** e selecione a pasta extraída
+   (a que contém o `manifest.json`).
+5. Fixe o ícone da extensão na barra (ícone de quebra-cabeça → alfinete).
+6. Clique no ícone e entre com o **mesmo e-mail e senha do New Age**.
+7. Abra uma questão no qconcursos.com e responda: o painel da extensão aparece
+   na página e a sessão cai no Histórico como "QConcursos".
+
+> A pasta precisa continuar existindo: o Chrome carrega a extensão direto dela.
+
+## Atualizar
+
+- **Pelo zip:** baixe o `extension.zip` de novo, substitua os arquivos da pasta
+  e clique em ↻ (recarregar) no card da extensão em `chrome://extensions`.
+- **Pelo git:** `git pull` e ↻ no card da extensão.
+
+Depois de recarregar, atualize (F5) as abas do QConcursos que estiverem abertas.
+
+## Para quem desenvolve
+
+- Arquivos: `manifest.json`, `content.js` (detecta respostas no QConcursos e grava
+  no Supabase), `popup.html`/`popup.js` (login).
+- A chave em `popup.js` é a *publishable key* do Supabase, pública por design
+  (a mesma do site); o acesso aos dados é protegido por RLS.
+- Ao mudar algo aqui, suba a `version` do `manifest.json` e gere o zip:
+
+  ```
+  npm run pack:extension
+  ```
+
+  Isso grava `public/extension.zip`, que vai junto no próximo deploy.
+- Disciplinas: `TREE_DISCS`/`DISC_ALIASES` em `content.js` precisam bater com os
+  nomes de `src/lib/skillTreeBacen.ts`.

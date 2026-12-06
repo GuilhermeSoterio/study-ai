@@ -384,8 +384,11 @@ A extensão do Chrome **New Age · QConcursos** registra automaticamente as sess
 **Como instalar:**
 1. Abra o Chrome e acesse `chrome://extensions`.
 2. Ative o **Modo do desenvolvedor** (canto superior direito).
-3. Clique em **Carregar sem compactação**.
-4. Selecione a pasta `extension/` dentro do projeto.
+3. Baixe https://study-ai-snowy.vercel.app/extension.zip e extraia numa pasta fixa (ou use a pasta `extension/` do repositório).
+4. Clique em **Carregar sem compactação** e selecione a pasta extraída.
+5. Clique no ícone da extensão e entre com o e-mail e a senha do New Age.
+
+Passo a passo completo e como atualizar: `extension/README.md`.
 
 Após instalada, a extensão aparece na barra do Chrome. As sessões registradas via extensão são identificadas como "QConcursos" no Histórico.
 
