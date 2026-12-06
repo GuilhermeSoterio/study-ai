@@ -19,6 +19,18 @@ Registra automaticamente no New Age as questões respondidas no QConcursos
 
 > A pasta precisa continuar existindo: o Chrome carrega a extensão direto dela.
 
+### "O arquivo de manifesto está faltando ou não pode ser lido"
+
+- **Pasta errada:** a pasta escolhida precisa ter o `manifest.json` *direto dentro
+  dela*. O "Extrair tudo" do Windows às vezes cria uma subpasta
+  (`extensao\extension\manifest.json`): entre nela e selecione essa.
+- **Zip não extraído:** não selecione o `.zip` nem abra-o pelo Explorer; extraia
+  primeiro (botão direito → Extrair tudo).
+- **OneDrive:** evite pastas sincronizadas (`OneDrive\Documentos`). Se for usar,
+  clique com o botão direito na pasta → *Sempre manter neste dispositivo*.
+  O mais simples é extrair em `C:
+ew-age-extensao`.
+
 ## Atualizar
 
 - **Pelo zip:** baixe o `extension.zip` de novo, substitua os arquivos da pasta

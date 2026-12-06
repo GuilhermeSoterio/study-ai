@@ -20,6 +20,14 @@ function walk(dir) {
   })
 }
 
+// Data/hora em formato DOS. Data zerada vira "1601" no Windows e confunde o
+// OneDrive/Explorer, então grava a data de modificação real de cada arquivo.
+function dosDateTime(d) {
+  const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
+  const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+  return { time, date }
+}
+
 const files = walk(SRC).sort()
 const locals = []
 const centrals = []
@@ -30,13 +38,15 @@ for (const path of files) {
   const data = readFileSync(path)
   const comp = deflateRawSync(data, { level: 9 })
   const crc  = crc32(data)
+  const { time, date } = dosDateTime(statSync(path).mtime)
 
   const local = Buffer.alloc(30)
   local.writeUInt32LE(0x04034b50, 0)
   local.writeUInt16LE(20, 4)          // versão p/ extrair
   local.writeUInt16LE(0x0800, 6)      // nomes em UTF-8
   local.writeUInt16LE(8, 8)           // deflate
-  local.writeUInt32LE(0, 10)          // hora/data (fixas: zip reprodutível)
+  local.writeUInt16LE(time, 10)
+  local.writeUInt16LE(date, 12)
   local.writeUInt32LE(crc, 14)
   local.writeUInt32LE(comp.length, 18)
   local.writeUInt32LE(data.length, 22)
@@ -50,7 +60,8 @@ for (const path of files) {
   central.writeUInt16LE(20, 6)
   central.writeUInt16LE(0x0800, 8)
   central.writeUInt16LE(8, 10)
-  central.writeUInt32LE(0, 12)
+  central.writeUInt16LE(time, 12)
+  central.writeUInt16LE(date, 14)
   central.writeUInt32LE(crc, 16)
   central.writeUInt32LE(comp.length, 20)
   central.writeUInt32LE(data.length, 24)
