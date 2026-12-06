@@ -1,0 +1,410 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '@/lib/supabase'
+import { useStore } from '@/store'
+import { localDate } from '@/lib/utils'
+import { rankFromTotal } from './Leaderboard'
+
+// ── Tipos (espelham o JSON de get_user_profile) ──────────────────────────────
+
+interface Agg { total: number; correct: number }
+interface ProfileData {
+  profile: {
+    user_id: string; display_name: string; avatar_url: string | null
+    joined_at: string; big_goal: number; daily_goal: number
+  } | null
+  totals: {
+    questions: number; correct: number; sessions: number; study_days: number
+    first_date: string | null; last_date: string | null
+  }
+  daily:   (Agg & { date: string })[]
+  by_disc: (Agg & { disc: string })[]
+  by_mat:  (Agg & { disc: string; mat: string })[]
+  errors:  { type: string; count: number }[]
+  recent:  (Agg & { ts: number; date: string; disc: string; mat: string; banca: string | null; tema: string | null; error_type: string | null })[]
+  counts:  { flashcards: number; conceitos: number; rank_cards: number }
+}
+
+const ERROR_LABEL: Record<string, string> = {
+  nao_sabia:     'Não sabia',
+  interpretacao: 'Interpretação',
+  distracao:     'Distração',
+  pegadinha:     'Pegadinha',
+  tempo:         'Tempo',
+}
+
+const GREEN = '#4a7c59'
+const pct = (a: Agg) => (a.total > 0 ? Math.round((a.correct / a.total) * 100) : 0)
+const accColor = (p: number) => (p >= 75 ? GREEN : p >= 50 ? '#d4a017' : '#c0392b')
+const fmtDate = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split('-')
+  return `${d}/${m}/${y}`
+}
+
+// Dias consecutivos com estudo terminando hoje (ou ontem, se hoje ainda não estudou).
+function currentStreak(dates: Set<string>): number {
+  const day = new Date()
+  if (!dates.has(localDate(day))) day.setDate(day.getDate() - 1)
+  let n = 0
+  while (dates.has(localDate(day))) { n++; day.setDate(day.getDate() - 1) }
+  return n
+}
+
+function bestStreak(sorted: string[]): number {
+  let best = 0, run = 0, prev: Date | null = null
+  for (const s of sorted) {
+    const d = new Date(`${s}T12:00:00`)
+    run = prev && Math.round((d.getTime() - prev.getTime()) / 86_400_000) === 1 ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}
+
+// ── Peças visuais ─────────────────────────────────────────────────────────────
+
+function Card({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="bg-surface border border-border rounded-card p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] font-black uppercase tracking-widest text-muted">{title}</div>
+        {right}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function Stat({ label, value, sub, color }: { label: string; value: string; sub?: string; color?: string }) {
+  return (
+    <div className="bg-surface border border-border rounded-card px-4 py-3">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-muted">{label}</div>
+      <div className="text-[22px] font-black tabular-nums leading-tight mt-1" style={{ color: color ?? 'rgb(var(--color-text))' }}>
+        {value}
+      </div>
+      {sub && <div className="text-[10px] text-dim mt-0.5">{sub}</div>}
+    </div>
+  )
+}
+
+// Barras verticais de questões por dia (uma série, uma cor) com tooltip no hover.
+function DailyChart({ daily, days }: { daily: ProfileData['daily']; days: number }) {
+  const [hover, setHover] = useState<number | null>(null)
+
+  const series = useMemo(() => {
+    const byDate = new Map(daily.map(d => [d.date, d]))
+    const out: (Agg & { date: string })[] = []
+    const day = new Date()
+    day.setDate(day.getDate() - (days - 1))
+    for (let i = 0; i < days; i++) {
+      const key = localDate(day)
+      const d = byDate.get(key)
+      out.push({ date: key, total: d?.total ?? 0, correct: d?.correct ?? 0 })
+      day.setDate(day.getDate() + 1)
+    }
+    return out
+  }, [daily, days])
+
+  const max = Math.max(...series.map(s => s.total), 1)
+  const h = hover !== null ? series[hover] : null
+
+  return (
+    <div className="space-y-2">
+      <div className="h-5 text-[11px] text-muted">
+        {h
+          ? <><span className="text-text font-semibold">{fmtDate(h.date)}</span> · {h.total} questões{h.total > 0 && <> · {pct(h)}% de acerto</>}</>
+          : <>Passe o mouse sobre uma barra para ver o dia</>}
+      </div>
+      <div className="flex items-end h-36 border-b border-border" style={{ gap: 2 }} onMouseLeave={() => setHover(null)}>
+        {series.map((s, i) => (
+          <div
+            key={s.date}
+            className="flex-1 h-full flex items-end cursor-default"
+            onMouseEnter={() => setHover(i)}
+          >
+            <div
+              className="w-full transition-opacity"
+              style={{
+                height: s.total > 0 ? `${Math.max(3, (s.total / max) * 100)}%` : 0,
+                background: GREEN,
+                borderRadius: '4px 4px 0 0',
+                opacity: hover === null || hover === i ? 1 : 0.45,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-between text-[10px] text-dim">
+        <span>{fmtDate(series[0].date)}</span>
+        <span>máx. {max} q/dia</span>
+        <span>hoje</span>
+      </div>
+    </div>
+  )
+}
+
+// Barra horizontal de volume com acerto em texto ao lado.
+function VolumeRow({ label, sub, agg, max }: { label: string; sub?: string; agg: Agg; max: number }) {
+  const p = pct(agg)
+  return (
+    <div className="space-y-1" title={`${agg.total} questões · ${agg.correct} acertos · ${p}%`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <div className="min-w-0">
+          <span className="text-[12px] font-semibold text-text">{label}</span>
+          {sub && <span className="text-[10px] text-muted ml-1.5">{sub}</span>}
+        </div>
+        <div className="text-[11px] tabular-nums shrink-0 text-muted">
+          {agg.total.toLocaleString('pt-BR')}q · <span className="font-bold" style={{ color: accColor(p) }}>{p}%</span>
+        </div>
+      </div>
+      <div className="h-1.5 bg-surface3 rounded-full overflow-hidden">
+        <div className="h-full rounded-full" style={{ width: `${(agg.total / max) * 100}%`, background: GREEN }} />
+      </div>
+    </div>
+  )
+}
+
+// ── Tela ──────────────────────────────────────────────────────────────────────
+
+const MIN_Q_MAT = 10 // mínimo de questões para entrar em pontos fortes/fracos
+
+export function PerfilUsuario() {
+  const { userId: profileId } = useParams<{ userId: string }>()
+  const navigate = useNavigate()
+  const myId     = useStore(s => s.userId)
+
+  const [data,    setData]    = useState<ProfileData | null>(null)
+  const [error,   setError]   = useState<string | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [days,    setDays]    = useState(60)
+  const [discFilter, setDiscFilter] = useState<string>('')
+
+  useEffect(() => {
+    if (!profileId) return
+    setLoading(true)
+    setError(null)
+    supabase.rpc('get_user_profile', { p_user_id: profileId }).then(({ data, error }) => {
+      if (error) setError('Não foi possível carregar o perfil. Rode o SQL get_user_profile no Supabase.')
+      else setData(data as ProfileData)
+      setLoading(false)
+    })
+  }, [profileId])
+
+  const derived = useMemo(() => {
+    if (!data) return null
+    const dates  = data.daily.filter(d => d.total > 0).map(d => d.date).sort()
+    const set    = new Set(dates)
+    const mats   = data.by_mat.filter(m => m.total >= MIN_Q_MAT)
+    const byAcc  = [...mats].sort((a, b) => pct(b) - pct(a) || b.total - a.total)
+    return {
+      streak:     currentStreak(set),
+      best:       bestStreak(dates),
+      strong:     byAcc.slice(0, 5),
+      weak:       [...byAcc].reverse().slice(0, 5),
+      avgPerDay:  data.totals.study_days > 0 ? Math.round(data.totals.questions / data.totals.study_days) : 0,
+      errorTotal: data.errors.reduce((s, e) => s + e.count, 0),
+    }
+  }, [data])
+
+  if (loading) return <div className="py-20 text-center text-muted text-[12px]">Carregando perfil…</div>
+  if (error || !data || !data.profile || !derived) {
+    return (
+      <div className="max-w-3xl mx-auto space-y-4">
+        <button onClick={() => navigate('/ranking')} className="text-[12px] text-muted hover:text-text">← Ranking</button>
+        <div className="bg-danger/10 border border-danger/30 rounded-sm p-4 text-[12px] text-danger">
+          {error ?? 'Usuário não encontrado.'}
+        </div>
+      </div>
+    )
+  }
+
+  const { profile, totals, counts } = data
+  const accuracy = pct({ total: totals.questions, correct: totals.correct })
+  const rank     = rankFromTotal(totals.questions, profile.big_goal)
+  const isMe     = profile.user_id === myId
+  const discMax  = Math.max(...data.by_disc.map(d => d.total), 1)
+  const recent   = discFilter ? data.recent.filter(r => r.disc === discFilter) : data.recent
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-5">
+      <button onClick={() => navigate('/ranking')} className="text-[12px] text-muted hover:text-text">← Ranking</button>
+
+      {/* Cabeçalho */}
+      <div className="bg-surface border border-border rounded-card p-5 flex items-center gap-5 flex-wrap">
+        <div
+          className="relative w-20 h-20 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[34px] select-none"
+          style={{ background: 'rgba(255,255,255,0.05)', border: `3px solid ${rank.color}` }}
+        >
+          {rank.avatar}
+          {profile.avatar_url && (
+            <img src={profile.avatar_url} alt={profile.display_name} className="absolute inset-0 w-full h-full object-cover" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[24px] font-black text-text leading-tight truncate">
+            {profile.display_name}
+            {isMe && <span className="text-[12px] font-normal text-muted ml-2">(você)</span>}
+          </div>
+          <div className="text-[12px] font-bold mt-1" style={{ color: rank.color }}>
+            {rank.insig} {rank.name}
+            <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta de {profile.big_goal.toLocaleString('pt-BR')} questões</span>
+          </div>
+          <div className="text-[11px] text-dim mt-1">
+            Membro desde {fmtDate(profile.joined_at)}
+            {totals.last_date && <> · Último estudo em {fmtDate(totals.last_date)}</>}
+          </div>
+        </div>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <Stat label="Questões"       value={totals.questions.toLocaleString('pt-BR')} sub={`${totals.correct.toLocaleString('pt-BR')} acertos`} />
+        <Stat label="Acerto"         value={`${accuracy}%`} color={totals.questions > 0 ? accColor(accuracy) : undefined} />
+        <Stat label="Sessões"        value={totals.sessions.toLocaleString('pt-BR')} />
+        <Stat label="Dias estudados" value={totals.study_days.toLocaleString('pt-BR')} sub={`média ${derived.avgPerDay} q/dia`} />
+        <Stat label="Sequência"      value={`${derived.streak} ${derived.streak === 1 ? 'dia' : 'dias'}`} sub={`recorde: ${derived.best}`} />
+        <Stat label="Material"       value={(counts.flashcards + counts.conceitos + counts.rank_cards).toLocaleString('pt-BR')}
+              sub={`${counts.flashcards} flash · ${counts.conceitos} conc · ${counts.rank_cards} elo`} />
+      </div>
+
+      {totals.questions === 0 ? (
+        <div className="bg-surface border border-border rounded-card py-14 text-center text-muted text-[12px]">
+          {profile.display_name} ainda não registrou nenhuma questão.
+        </div>
+      ) : (
+        <>
+          {/* Atividade diária */}
+          <Card
+            title="Questões por dia"
+            right={
+              <div className="flex gap-1">
+                {[30, 60, 90].map(n => (
+                  <button
+                    key={n}
+                    onClick={() => setDays(n)}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-sm border transition-colors ${
+                      days === n ? 'border-primary text-primary bg-primary/10' : 'border-border text-muted hover:text-text'
+                    }`}
+                  >{n}d</button>
+                ))}
+              </div>
+            }
+          >
+            <DailyChart daily={data.daily} days={days} />
+          </Card>
+
+          <div className="grid lg:grid-cols-2 gap-4">
+            {/* Disciplinas */}
+            <Card title="Por disciplina">
+              <div className="space-y-3">
+                {data.by_disc.map(d => <VolumeRow key={d.disc} label={d.disc} agg={d} max={discMax} />)}
+              </div>
+            </Card>
+
+            {/* Erros */}
+            <Card title="Tipos de erro">
+              {data.errors.length === 0 ? (
+                <div className="text-[12px] text-muted py-4 text-center">Nenhum erro classificado.</div>
+              ) : (
+                <div className="space-y-3">
+                  {data.errors.map(e => (
+                    <div key={e.type} className="space-y-1">
+                      <div className="flex justify-between text-[12px]">
+                        <span className="font-semibold text-text">{ERROR_LABEL[e.type] ?? e.type}</span>
+                        <span className="text-muted tabular-nums">
+                          {e.count} · {Math.round((e.count / derived.errorTotal) * 100)}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 bg-surface3 rounded-full overflow-hidden">
+                        <div className="h-full rounded-full" style={{ width: `${(e.count / derived.errorTotal) * 100}%`, background: GREEN }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Pontos fortes / fracos */}
+          <div className="grid lg:grid-cols-2 gap-4">
+            {([
+              ['Pontos fortes', derived.strong],
+              ['Pontos a melhorar', derived.weak],
+            ] as const).map(([title, list]) => (
+              <Card key={title} title={title} right={<span className="text-[10px] text-dim">matérias com {MIN_Q_MAT}+ questões</span>}>
+                {list.length === 0 ? (
+                  <div className="text-[12px] text-muted py-4 text-center">Ainda sem volume suficiente.</div>
+                ) : (
+                  <div className="space-y-2">
+                    {list.map(m => {
+                      const p = pct(m)
+                      return (
+                        <div key={`${m.disc}__${m.mat}`} className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-semibold text-text truncate">{m.mat}</div>
+                            <div className="text-[10px] text-muted truncate">{m.disc} · {m.total}q</div>
+                          </div>
+                          <span className="text-[12px] font-black tabular-nums shrink-0" style={{ color: accColor(p) }}>{p}%</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+
+          {/* Histórico */}
+          <Card
+            title="Histórico recente"
+            right={
+              <select
+                value={discFilter}
+                onChange={e => setDiscFilter(e.target.value)}
+                className="bg-surface2 border border-border rounded px-2 py-1 text-[11px] text-text focus:outline-none focus:border-primary"
+              >
+                <option value="">Todas as disciplinas</option>
+                {data.by_disc.map(d => <option key={d.disc} value={d.disc}>{d.disc}</option>)}
+              </select>
+            }
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-[12px]">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase tracking-wider text-muted border-b border-border">
+                    <th className="py-2 pr-3 font-bold">Data</th>
+                    <th className="py-2 pr-3 font-bold">Matéria</th>
+                    <th className="py-2 pr-3 font-bold">Banca</th>
+                    <th className="py-2 pr-3 font-bold text-right">Questões</th>
+                    <th className="py-2 pr-3 font-bold text-right">Acerto</th>
+                    <th className="py-2 font-bold">Erro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recent.map((r, i) => {
+                    const p = pct(r)
+                    return (
+                      <tr key={`${r.ts}-${i}`} className="border-b border-border/50 last:border-0">
+                        <td className="py-2 pr-3 text-muted tabular-nums whitespace-nowrap">{fmtDate(r.date)}</td>
+                        <td className="py-2 pr-3">
+                          <div className="text-text font-medium">{r.mat}</div>
+                          <div className="text-[10px] text-muted">{r.disc}{r.tema ? ` · ${r.tema}` : ''}</div>
+                        </td>
+                        <td className="py-2 pr-3 text-muted">{r.banca ?? '—'}</td>
+                        <td className="py-2 pr-3 text-right tabular-nums text-text">{r.correct}/{r.total}</td>
+                        <td className="py-2 pr-3 text-right tabular-nums font-bold" style={{ color: accColor(p) }}>{p}%</td>
+                        <td className="py-2 text-muted">{r.error_type ? ERROR_LABEL[r.error_type] ?? r.error_type : '—'}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+              {recent.length === 0 && <div className="text-[12px] text-muted py-4 text-center">Nenhuma sessão.</div>}
+            </div>
+            <div className="text-[10px] text-dim">Últimas 50 sessões registradas.</div>
+          </Card>
+        </>
+      )}
+    </div>
+  )
+}

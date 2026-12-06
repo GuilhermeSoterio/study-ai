@@ -211,7 +211,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $func$
   SELECT
-    s.user_id,
+    u.user_id,
     COALESCE(NULLIF(p.display_name, ''), 'Sem nome')   AS display_name,
     p.avatar_url                                        AS avatar_url,
     COALESCE(SUM(s.total),   0)::BIGINT                AS total_questions,
@@ -222,10 +222,12 @@ AS $func$
     END                                                AS accuracy,
     COUNT(s.id)::BIGINT                                AS sessions_count,
     COALESCE(c.big_goal, 1000)                         AS big_goal
-  FROM sessions s
-  LEFT JOIN user_profiles p ON p.user_id = s.user_id
-  LEFT JOIN user_config   c ON c.user_id = s.user_id
-  GROUP BY s.user_id, p.display_name, p.avatar_url, c.big_goal
+  -- Base = quem tem perfil OU sessões: usuário novo (0 questões) também aparece.
+  FROM (SELECT user_id FROM user_profiles UNION SELECT user_id FROM sessions) u
+  LEFT JOIN sessions      s ON s.user_id = u.user_id
+  LEFT JOIN user_profiles p ON p.user_id = u.user_id
+  LEFT JOIN user_config   c ON c.user_id = u.user_id
+  GROUP BY u.user_id, p.display_name, p.avatar_url, c.big_goal
   ORDER BY total_questions DESC;
 $func$;
 
@@ -345,3 +347,77 @@ CREATE TABLE IF NOT EXISTS mat_levels (
 ALTER TABLE mat_levels ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "own_mat_levels" ON mat_levels;
 CREATE POLICY "own_mat_levels" ON mat_levels FOR ALL USING (auth.uid() = user_id);
+
+-- PERFIL PÚBLICO DE USUÁRIO (tela /perfil/:id, aberta a partir do Ranking)
+-- SECURITY DEFINER: lê sessões de outro usuário apesar do RLS, mas só devolve
+-- agregados + histórico de sessões (nunca e-mail). Exige estar logado.
+CREATE OR REPLACE FUNCTION get_user_profile(p_user_id UUID)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'not authenticated';
+  END IF;
+
+  RETURN jsonb_build_object(
+    'profile', (
+      SELECT jsonb_build_object(
+        'user_id',      u.id,
+        'display_name', COALESCE(NULLIF(p.display_name, ''), 'Sem nome'),
+        'avatar_url',   p.avatar_url,
+        'joined_at',    u.created_at,
+        'big_goal',     COALESCE(c.big_goal, 1000),
+        'daily_goal',   COALESCE(c.daily, 30)
+      )
+      FROM auth.users u
+      LEFT JOIN user_profiles p ON p.user_id = u.id
+      LEFT JOIN user_config   c ON c.user_id = u.id
+      WHERE u.id = p_user_id
+    ),
+    'totals', (
+      SELECT jsonb_build_object(
+        'questions',  COALESCE(SUM(total), 0),
+        'correct',    COALESCE(SUM(correct), 0),
+        'sessions',   COUNT(*),
+        'study_days', COUNT(DISTINCT date),
+        'first_date', MIN(date),
+        'last_date',  MAX(date)
+      )
+      FROM sessions WHERE user_id = p_user_id
+    ),
+    'daily', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('date', d, 'total', t, 'correct', k) ORDER BY d), '[]'::jsonb)
+      FROM (SELECT date AS d, SUM(total) AS t, SUM(correct) AS k
+            FROM sessions WHERE user_id = p_user_id GROUP BY date) x
+    ),
+    'by_disc', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'total', t, 'correct', k) ORDER BY t DESC), '[]'::jsonb)
+      FROM (SELECT disc, SUM(total) AS t, SUM(correct) AS k
+            FROM sessions WHERE user_id = p_user_id GROUP BY disc) x
+    ),
+    'by_mat', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'mat', mat, 'total', t, 'correct', k) ORDER BY t DESC), '[]'::jsonb)
+      FROM (SELECT disc, mat, SUM(total) AS t, SUM(correct) AS k
+            FROM sessions WHERE user_id = p_user_id GROUP BY disc, mat) x
+    ),
+    'errors', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('type', error_type, 'count', n) ORDER BY n DESC), '[]'::jsonb)
+      FROM (SELECT error_type, COUNT(*) AS n
+            FROM sessions WHERE user_id = p_user_id AND error_type IS NOT NULL GROUP BY error_type) x
+    ),
+    'recent', (
+      SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.ts DESC), '[]'::jsonb)
+      FROM (SELECT ts, date, disc, mat, total, correct, banca, tema, error_type
+            FROM sessions WHERE user_id = p_user_id ORDER BY ts DESC LIMIT 50) x
+    ),
+    'counts', jsonb_build_object(
+      'flashcards', (SELECT COUNT(*) FROM flashcards WHERE user_id = p_user_id),
+      'conceitos',  (SELECT COUNT(*) FROM conceitos  WHERE user_id = p_user_id),
+      'rank_cards', (SELECT COUNT(*) FROM rank_cards WHERE user_id = p_user_id)
+    )
+  );
+END;
+$func$;

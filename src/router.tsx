@@ -14,6 +14,7 @@ import { Diario }       from '@/components/diario/Diario'
 import { Caderno }      from '@/components/notas/Caderno'
 import { Patentes }     from '@/components/patentes/Patentes'
 import { Leaderboard }  from '@/components/ranking/Leaderboard'
+import { PerfilUsuario } from '@/components/ranking/PerfilUsuario'
 import { Foco }        from '@/components/foco/Foco'
 import { Conceitos }   from '@/components/estudo/Conceitos'
 import { QuestionDecks } from '@/components/questions/QuestionDecks'
@@ -40,6 +41,7 @@ export const router = createHashRouter([
       { path: 'notas',         element: <Caderno /> },
       { path: 'patentes',         element: <Patentes /> },
       { path: 'ranking',          element: <Leaderboard /> },
+      { path: 'perfil/:userId',   element: <PerfilUsuario /> },
       { path: 'loading-preview', element: <LoadingScreen /> },
       { path: '*',          element: <Navigate to="/dashboard" replace /> },
     ],

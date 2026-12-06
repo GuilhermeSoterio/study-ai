@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
@@ -14,7 +15,7 @@ interface RankingEntry {
   big_goal:        number
 }
 
-function rankFromTotal(total: number, bigGoal: number) {
+export function rankFromTotal(total: number, bigGoal: number) {
   const pct = bigGoal > 0 ? Math.min(100, Math.round((total / bigGoal) * 100)) : 0
   let r = RANKS[0]
   for (let i = RANKS.length - 1; i >= 0; i--) {
@@ -29,6 +30,7 @@ const POS_COLOR = ['#d4a017', '#b0b5bc', '#c8832a']
 export function Leaderboard() {
   const userId    = useStore(s => s.userId)
   const userEmail = useStore(s => s.userEmail)
+  const navigate  = useNavigate()
 
   const [entries,     setEntries]     = useState<RankingEntry[]>([])
   const [loading,     setLoading]     = useState(true)
@@ -144,7 +146,9 @@ export function Leaderboard() {
             return (
               <div
                 key={entry.user_id}
-                className="bg-surface border rounded-sm p-4 flex items-center gap-4 transition-all"
+                onClick={() => { if (!editingName) navigate(`/perfil/${entry.user_id}`) }}
+                title="Ver perfil"
+                className="bg-surface border rounded-sm p-4 flex items-center gap-4 transition-all cursor-pointer hover:bg-surface2"
                 style={{
                   borderColor: isMe ? '#4a7c59' : 'rgb(var(--color-border))',
                   boxShadow:   isMe ? '0 0 0 1px rgba(74,124,89,0.25)' : undefined,
@@ -212,7 +216,7 @@ export function Leaderboard() {
                       </span>
                       {isMe && (
                         <button
-                          onClick={() => { setNameValue(entry.display_name); setEditingName(true) }}
+                          onClick={e => { e.stopPropagation(); setNameValue(entry.display_name); setEditingName(true) }}
                           className="text-[10px] text-dim hover:text-muted shrink-0 border border-border rounded px-1.5 py-0.5"
                         >
                           renomear

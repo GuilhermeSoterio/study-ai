@@ -13,7 +13,8 @@ import { useTheme } from '@/hooks/useTheme'
 import logoMini from '@/assets/logo-mini.png'
 
 type NavItem = { path: string; label: string; Icon: Icon }
-type Group   = { id: string; label: string; Icon: Icon; items: NavItem[] }
+// prefixes: rotas extras que também ativam o grupo (ex.: /perfil/:id → Ranking)
+type Group   = { id: string; label: string; Icon: Icon; items: NavItem[]; prefixes?: string[] }
 
 const GROUPS: Group[] = [
   {
@@ -56,9 +57,17 @@ const GROUPS: Group[] = [
       { path: '/rankcards',  label: 'EloCards',   Icon: Lightning    },
       { path: '/materias',   label: 'Matérias',   Icon: BookBookmark },
       { path: '/patentes',   label: 'Patentes',   Icon: Medal        },
-      { path: '/ranking',    label: 'Ranking',    Icon: Trophy       },
       { path: '/personagem', label: 'Personagem', Icon: UserCircle   },
     ],
+  },
+  {
+    id: 'ranking',
+    label: 'Ranking',
+    Icon: Trophy,
+    items: [
+      { path: '/ranking', label: 'Ranking', Icon: Trophy },
+    ],
+    prefixes: ['/perfil/'],
   },
 ]
 
@@ -69,7 +78,10 @@ export function Header() {
   const { dark, toggle }     = useTheme()
   const [mobileMenu, setMobileMenu] = useState<string | null>(null)
 
-  const activeGroup = GROUPS.find(g => g.items.some(item => item.path === pathname)) ?? GROUPS[0]
+  const activeGroup = GROUPS.find(g =>
+    g.items.some(item => item.path === pathname) ||
+    g.prefixes?.some(p => pathname.startsWith(p)),
+  ) ?? GROUPS[0]
 
   useEffect(() => { setMobileMenu(null) }, [pathname])
 

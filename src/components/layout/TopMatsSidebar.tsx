@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '@/store'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 
 type SortKey = 'volume' | 'taxa'
@@ -116,6 +117,7 @@ interface SidebarRankEntry {
 
 function UserRanking() {
   const userId  = useStore(s => s.userId)
+  const navigate = useNavigate()
   const [entries, setEntries] = useState<SidebarRankEntry[]>([])
 
   useEffect(() => {
@@ -143,7 +145,9 @@ function UserRanking() {
         return (
           <div
             key={u.user_id}
-            className="rounded-md px-2.5 py-2 transition-colors"
+            onClick={() => navigate(`/perfil/${u.user_id}`)}
+            title="Ver perfil"
+            className="rounded-md px-2.5 py-2 transition-colors cursor-pointer hover:bg-surface2"
             style={{
               background: isMe ? 'rgba(74,124,89,0.08)' : undefined,
               border:     isMe ? '1px solid rgba(74,124,89,0.35)' : '1px solid rgba(255,255,255,0.06)',
