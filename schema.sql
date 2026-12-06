@@ -135,6 +135,23 @@ CREATE TABLE questoes (
 ALTER TABLE questoes ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "own_questoes" ON questoes FOR ALL USING (auth.uid() = user_id);
 
+-- QUESTION_DECKS (decks de questões de múltipla escolha — enunciado + alternativas + gabarito)
+CREATE TABLE question_decks (
+  id            TEXT PRIMARY KEY,
+  user_id       UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  ts            BIGINT NOT NULL,
+  name          TEXT NOT NULL,
+  disc          TEXT,
+  mat           TEXT,
+  questions     JSONB NOT NULL DEFAULT '[]',   -- QuizQuestion[]: { id, type?, question, options[], correct }  (type 'boolean' = Certo/Errado)
+  last_score    INT,                            -- acertos na última resolução
+  last_total    INT,
+  last_taken_at BIGINT,
+  created_at    TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE question_decks ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "own_question_decks" ON question_decks FOR ALL USING (auth.uid() = user_id);
+
 -- USER PROFILES (nome público para o ranking competitivo)
 -- MIGRATION: execute no SQL Editor do Supabase
 CREATE TABLE IF NOT EXISTS user_profiles (
@@ -218,3 +235,19 @@ CREATE POLICY "rank_cards_owner" ON rank_cards
 
 -- Adicionar coluna mastered na tabela rank_cards (rodar se a tabela já existir)
 ALTER TABLE rank_cards ADD COLUMN IF NOT EXISTS mastered BOOLEAN DEFAULT FALSE;
+
+-- STATS RESETS (Marco Zero — reinício de ciclo de estatísticas por matéria)
+-- Guarda a data a partir da qual a taxa de acerto e a medalha de uma matéria
+-- passam a ser contadas. O histórico anterior é preservado (nada é apagado).
+-- MIGRATION: execute no SQL Editor do Supabase
+CREATE TABLE IF NOT EXISTS stats_resets (
+  id            TEXT PRIMARY KEY,
+  user_id       UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  disc          TEXT NOT NULL,
+  mat           TEXT NOT NULL,
+  baseline_date TEXT NOT NULL,               -- 'YYYY-MM-DD', mesmo formato de sessions.date
+  created_at    TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (user_id, disc, mat)                -- um único marco ativo por matéria
+);
+ALTER TABLE stats_resets ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "own_stats_resets" ON stats_resets FOR ALL USING (auth.uid() = user_id);

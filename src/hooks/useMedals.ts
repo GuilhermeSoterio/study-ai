@@ -47,12 +47,19 @@ export interface MatMedal {
   medal: MedalDef
 }
 
-export function useMedals(): MatMedal[] {
+export function useMedals(opts?: { ignoreBaselines?: boolean }): MatMedal[] {
   const sessionStats = useStore(s => s.sessionStats)
+  const statsResets  = useStore(s => s.statsResets)
+  const ignore       = opts?.ignoreBaselines ?? false
 
   return useMemo(() => {
     const map = new Map<string, { disc: string; total: number; correct: number }>()
     for (const s of sessionStats) {
+      // Marco Zero: ignora sessões anteriores ao início do ciclo da matéria.
+      if (!ignore) {
+        const base = statsResets[s.mat]?.baseline_date
+        if (base && s.date < base) continue
+      }
       const cur = map.get(s.mat) ?? { disc: s.disc, total: 0, correct: 0 }
       map.set(s.mat, { disc: cur.disc, total: cur.total + s.total, correct: cur.correct + s.correct })
     }
@@ -74,7 +81,7 @@ export function useMedals(): MatMedal[] {
       const bi = MEDAL_DEFS.indexOf(b.medal)
       return bi !== ai ? bi - ai : b.taxa - a.taxa
     })
-  }, [sessionStats])
+  }, [sessionStats, statsResets, ignore])
 }
 
 // ── useEliteDays ──────────────────────────────────────────────────────────────

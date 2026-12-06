@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { FamilyTree } from './FamilyTree'
+import { SKILL_FOREST_BACEN, BACEN_DISC } from '@/lib/skillTreeBacen'
 import type { TNode } from './types'
 import type { CharacterData, SessionStat } from '@/types'
 
@@ -125,17 +126,79 @@ function Achievements({ achievements }: { achievements: CharacterData['achieveme
   )
 }
 
+// ── Concursos ─────────────────────────────────────────────────────────────────
+
+type Concurso = 'sedes' | 'bacen'
+
+const CONCURSOS: { id: Concurso; label: string }[] = [
+  { id: 'sedes', label: '🏛️ SEDES' },
+  { id: 'bacen', label: '🏦 BACEN' },
+]
+
+const LS_KEY = 'studybi:personagem:concurso'
+
+// O `disc` é um catálogo único e já traz as duas árvores mescladas, então a aba
+// SEDES precisa descontar o que pertence ao BACEN para não duplicar matérias.
+const BACEN_KEYS = new Set(
+  Object.entries(BACEN_DISC).flatMap(([d, mats]) => mats.map(m => `${d}::${m}`)),
+)
+
+function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  for (const [d, mats] of Object.entries(disc)) {
+    const kept = mats.filter(m => !BACEN_KEYS.has(`${d}::${m}`))
+    if (kept.length > 0) out[d] = kept
+  }
+  return out
+}
+
+function loadConcurso(): Concurso {
+  const saved = localStorage.getItem(LS_KEY)
+  return saved === 'bacen' || saved === 'sedes' ? saved : 'sedes'
+}
+
 // ── Skill Tree V2 ─────────────────────────────────────────────────────────────
 
-function SkillTreeV2({ roots, sessions }: { roots: TNode[]; sessions: SessionStat[] }) {
+function SkillTreeV2({
+  roots, sessions, concurso, onConcurso,
+}: {
+  roots: TNode[]
+  sessions: SessionStat[]
+  concurso: Concurso
+  onConcurso: (c: Concurso) => void
+}) {
   return (
     <div className="space-y-4">
-      <div className="text-sm font-bold text-text">Árvore de Habilidades</div>
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {roots.map(root => (
-          <FamilyTree key={root.id} root={root} sessions={sessions} />
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div className="text-sm font-bold text-text">Árvore de Habilidades</div>
+        <div className="flex gap-2">
+          {CONCURSOS.map(c => (
+            <button
+              key={c.id}
+              onClick={() => onConcurso(c.id)}
+              className={`px-4 py-2 rounded-sm text-[13px] font-semibold transition-all ${
+                concurso === c.id
+                  ? 'bg-gradient-to-r from-primary to-cyan-600 text-white'
+                  : 'text-muted hover:bg-surface2 hover:text-text'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {roots.length === 0 ? (
+        <p className="text-[12px] text-muted">
+          Nenhuma disciplina configurada para este concurso.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          {roots.map(root => (
+            <FamilyTree key={root.id} root={root} sessions={sessions} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -149,8 +212,17 @@ export function PersonagemV2() {
   const loading          = useStore(s => s.loading)
   const refreshCharacter = useStore(s => s.refreshCharacter)
   const [retrying, setRetrying] = useState(false)
+  const [concurso, setConcurso] = useState<Concurso>(loadConcurso)
 
-  const roots = useMemo(() => discToForest(disc), [disc])
+  const roots = useMemo(
+    () => (concurso === 'bacen' ? SKILL_FOREST_BACEN : discToForest(withoutBacen(disc))),
+    [concurso, disc],
+  )
+
+  function handleConcurso(c: Concurso) {
+    setConcurso(c)
+    localStorage.setItem(LS_KEY, c)
+  }
 
   async function handleRetry() {
     setRetrying(true)
@@ -196,7 +268,12 @@ export function PersonagemV2() {
         </div>
       )}
 
-      <SkillTreeV2 roots={roots} sessions={sessions} />
+      <SkillTreeV2
+        roots={roots}
+        sessions={sessions}
+        concurso={concurso}
+        onConcurso={handleConcurso}
+      />
     </div>
   )
 }

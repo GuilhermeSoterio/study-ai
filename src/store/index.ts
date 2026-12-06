@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
 import { backendApi } from '@/lib/backendApi'
 import { DEFAULT_CONFIG, DEFAULT_DISC, DEFAULT_BANCAS } from './defaults'
+import { BACEN_DISC } from '@/lib/skillTreeBacen'
 import type { TNode } from '@/components/personagem/types'
-import type { CharacterData, Session, Flashcard, SessionStat } from '@/types'
+import type { CharacterData, Session, Flashcard, SessionStat, StatsReset } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
 import { createSessionsSlice }   from './slices/sessionsSlice'
 import { createFlashcardsSlice } from './slices/flashcardsSlice'
@@ -11,8 +12,10 @@ import { createRankCardsSlice }  from './slices/rankCardsSlice'
 import { createConceitosSlice }  from './slices/conceitosSlice'
 import { createConfigSlice }     from './slices/configSlice'
 import { createPurgeSlice }      from './slices/purgeSlice'
+import { createResetsSlice }     from './slices/resetsSlice'
 import { createUiSlice }         from './slices/uiSlice'
 import { createQuestoesSlice }   from './slices/questoesSlice'
+import { createQuestionDecksSlice } from './slices/questionDecksSlice'
 import { toast }                 from './toastStore'
 import type { AppState } from './types'
 
@@ -21,6 +24,36 @@ let lastSyncTs = Date.now()
 let visibilityListenerAttached = false
 
 export { type AppState }
+
+// O PostgREST corta a resposta no "Max rows" do projeto (1000 por padrão), então
+// um select sem paginação silenciosamente descarta o excedente — e, sem ORDER BY,
+// o que sobra são as linhas mais antigas. As estatísticas por matéria e a árvore
+// de habilidades leem `sessionStats`, logo precisam da série completa.
+async function fetchAllSessionStats(userId: string): Promise<{ data: SessionStat[] }> {
+  const PAGE = 1000
+  const MAX_PAGES = 50 // trava de segurança: 50k sessões
+  const all: SessionStat[] = []
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { data, error } = await supabase
+      .from('sessions')
+      .select('id,date,total,correct,disc,mat,tema')
+      .eq('user_id', userId)
+      .order('ts', { ascending: false })
+      .range(all.length, all.length + PAGE - 1)
+
+    if (error) {
+      console.error('[sessionStats] falha ao paginar:', error.message)
+      break
+    }
+    if (!data || data.length === 0) break
+    all.push(...(data as SessionStat[]))
+    // Não paramos em `data.length < PAGE`: o teto do servidor pode ser menor que
+    // PAGE, e aí uma página curta ainda não significa fim dos dados.
+  }
+
+  return { data: all }
+}
 
 function discFromTree(nodes: TNode[]): Record<string, string[]> {
   const map: Record<string, string[]> = {}
@@ -91,8 +124,10 @@ export const useStore = create<AppState>()((...a) => ({
   ...createConceitosSlice(...a),
   ...createConfigSlice(...a),
   ...createPurgeSlice(...a),
+  ...createResetsSlice(...a),
   ...createUiSlice(...a),
   ...createQuestoesSlice(...a),
+  ...createQuestionDecksSlice(...a),
 
   loadAll: async () => {
     const [set, get] = a
@@ -102,20 +137,26 @@ export const useStore = create<AppState>()((...a) => ({
 
     set({ loading: true })
 
-    const { data: { user } } = await supabase.auth.getUser()
+    try {
+    // getUser pode pendurar se a rede/Supabase estiver inacessível — corta em 10s
+    // para nunca deixar a tela de loading travada indefinidamente.
+    const userRes = await Promise.race([
+      supabase.auth.getUser(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('timeout ao buscar usuário (10s)')), 10_000)),
+    ])
+    const user = userRes.data.user
     if (!user) { set({ loading: false }); return }
 
     set({ userId: user.id, userEmail: user.email ?? null })
 
-    const [sr, ssR, cr, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR] = await Promise.all([
+    const [sr, ssR, cr, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR] = await Promise.all([
       supabase.from('sessions')
         .select('*')
         .eq('user_id', user.id)
         .order('ts', { ascending: false })
         .limit(500),
-      supabase.from('sessions')
-        .select('id,date,total,correct,disc,mat,tema')
-        .eq('user_id', user.id),
+      fetchAllSessionStats(user.id),
       supabase.from('flashcards').select('*').eq('user_id', user.id).limit(2000),
       supabase.from('rank_cards').select('*').eq('user_id', user.id).limit(2000),
       supabase.from('conceitos').select('*').eq('user_id', user.id).order('ts', { ascending: false }),
@@ -128,6 +169,8 @@ export const useStore = create<AppState>()((...a) => ({
       backendApi.get<{ data: CharacterData }>('/v1/character').catch(() => null),
       supabase.from('purge_records').select('*').eq('user_id', user.id),
       supabase.from('questoes').select('*').eq('user_id', user.id).order('ts', { ascending: false }).limit(2000),
+      supabase.from('stats_resets').select('*').eq('user_id', user.id),
+      supabase.from('question_decks').select('*').eq('user_id', user.id).limit(2000),
     ])
 
     let cfgData    = cfgR.data
@@ -161,6 +204,15 @@ export const useStore = create<AppState>()((...a) => ({
     const treeDisc = discFromTree(treeData)
     const hasTree  = Object.keys(treeDisc).length > 0
 
+    // BACEN vive no código (src/lib/skillTreeBacen.ts) e é sempre mesclado, para
+    // que suas matérias apareçam nos seletores mesmo com o backend offline.
+    const baseDisc = hasTree ? mergeDisc(treeDisc, BACEN_DISC) : BACEN_DISC
+    const extraDisc = hasTree
+      ? (discData ?? DEFAULT_DISC)
+      : (discData && Object.keys(discData).length > 0)
+        ? canonicalizeDiscKeys(discData, DEFAULT_DISC)
+        : DEFAULT_DISC
+
     set({
       sessions:        sr.data ?? [],
       hasMoreSessions: (sr.data?.length ?? 0) >= 500,
@@ -174,11 +226,13 @@ export const useStore = create<AppState>()((...a) => ({
       character:    charData,
       purgeRecords: purgeR.data ?? [],
       questoes:     questR.data ?? [],
-      disc:         hasTree
-                      ? mergeDisc(treeDisc, discData ?? DEFAULT_DISC)
-                      : (discData && Object.keys(discData).length > 0)
-                        ? canonicalizeDiscKeys(discData, DEFAULT_DISC)
-                        : DEFAULT_DISC,
+      questionDecks: (qdR.data ?? []).map(d => ({ ...d, questions: d.questions ?? [] })),
+      statsResets:  Object.fromEntries(
+        ((resetsR.data ?? []) as StatsReset[]).map(r => [r.mat, {
+          id: r.id, disc: r.disc, mat: r.mat, baseline_date: r.baseline_date,
+        }]),
+      ),
+      disc:         mergeDisc(baseDisc, extraDisc),
       loading: false,
       loaded:  true,
     })
@@ -243,6 +297,14 @@ export const useStore = create<AppState>()((...a) => ({
         for (const s of newSessions.data ?? []) ingestSession(s as Session)
         for (const c of newCards.data   ?? []) ingestFlashcard(c as Flashcard)
       })
+    }
+    } catch (e) {
+      // Blindagem: qualquer erro inesperado no carregamento não pode deixar
+      // a aplicação presa na tela de loading. Liberamos a UI e avisamos o usuário.
+      const msg = e instanceof Error ? e.message : String(e)
+      console.error('[loadAll] falhou:', msg)
+      set({ loading: false, loaded: false })
+      toast.error(`Erro ao carregar seus dados: ${msg}. Recarregue a página.`)
     }
   },
 }))

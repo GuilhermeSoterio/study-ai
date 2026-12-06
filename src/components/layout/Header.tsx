@@ -5,7 +5,7 @@ import {
   SquaresFour, Sparkle, NotePencil, Notebook,
   MagnifyingGlass, CalendarBlank, ChartBar,
   Stack, BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Target, Trophy, Brain, Lightning,
+  Sun, Moon, SignOut, Target, Trophy, Brain, Lightning, ListChecks,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
@@ -32,6 +32,7 @@ const GROUPS: Group[] = [
       { path: '/foco',      label: 'Modo Foco', Icon: Target    },
       { path: '/newage',    label: 'New Age',   Icon: Sparkle   },
       { path: '/conceitos', label: 'Conceitos', Icon: Brain     },
+      { path: '/questoes',  label: 'Questões',  Icon: ListChecks},
       { path: '/diario',    label: 'Diário',    Icon: NotePencil},
       { path: '/notas',     label: 'Caderno',   Icon: Notebook  },
     ],

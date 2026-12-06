@@ -16,6 +16,11 @@ function pct(a: number, b: number) {
   return b === 0 ? 0 : Math.round((a / b) * 100)
 }
 
+function fmtBaseline(date: string) {
+  const [, m, d] = date.split('-')
+  return d && m ? `${d}/${m}` : date
+}
+
 interface MatKpi {
   mat:      string
   disc:     string
@@ -34,11 +39,14 @@ function TrendBadge({ current, last }: { current: number; last: number | null })
     : <span className="text-[10px] text-danger font-bold">↓ {diff}%</span>
 }
 
-function KpiCard({ kpi, target, onSetTarget, medal }: {
+function KpiCard({ kpi, target, onSetTarget, medal, baseline, onReset, onUndo }: {
   kpi: MatKpi
   target: number
   onSetTarget: (mat: string, val: number) => void
   medal?: MatMedal
+  baseline?: string | null
+  onReset: () => void
+  onUndo: () => void
 }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft]     = useState(String(target))
@@ -47,6 +55,7 @@ function KpiCard({ kpi, target, onSetTarget, medal }: {
   const reached  = kpi.taxa >= target
   const barColor = reached ? 'bg-success' : kpi.taxa >= 50 ? 'bg-warning' : 'bg-danger'
   const taxaColor = reached ? 'text-success' : kpi.taxa >= 50 ? 'text-warning' : 'text-danger'
+  const empty    = kpi.total === 0
 
   function commit() {
     const v = Math.min(100, Math.max(1, parseInt(draft) || DEFAULT_TARGET))
@@ -80,11 +89,37 @@ function KpiCard({ kpi, target, onSetTarget, medal }: {
           <div className="text-[10px] text-muted truncate">{kpi.disc}</div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <TrendBadge current={kpi.taxa} last={kpi.lastTaxa} />
+          {!empty && <TrendBadge current={kpi.taxa} last={kpi.lastTaxa} />}
+          <button
+            onClick={onReset}
+            title="Iniciar novo ciclo (Marco Zero) — recontar a taxa a partir de hoje"
+            className={`text-[13px] leading-none transition-colors ${baseline ? 'text-primary' : 'text-muted hover:text-text'}`}
+          >
+            ⟲
+          </button>
         </div>
       </div>
 
-      {/* Barra de progresso */}
+      {/* Selo do ciclo ativo */}
+      {baseline && (
+        <div className="flex items-center gap-1.5 text-[10px]">
+          <span className="px-1.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 font-bold">
+            ciclo desde {fmtBaseline(baseline)}
+          </span>
+          <button
+            onClick={onUndo}
+            title="Desfazer — voltar a contar desde o início"
+            className="text-muted hover:text-danger transition-colors"
+          >
+            desfazer
+          </button>
+        </div>
+      )}
+
+      {empty ? (
+      <div className="text-[11px] text-muted py-1.5">Aguardando questões do novo ciclo…</div>
+      ) : (
+      /* Barra de progresso */
       <div className="space-y-1">
         <div className="flex justify-between items-center text-[11px]">
           <span className={`font-black text-[15px] tabular-nums ${taxaColor}`}>{kpi.taxa}%</span>
@@ -131,25 +166,42 @@ function KpiCard({ kpi, target, onSetTarget, medal }: {
           </span>
         </div>
       </div>
+      )}
     </div>
   )
 }
 
 export function KpiPanel() {
-  const sessionStats = useStore(s => s.sessionStats)
-  const sessions     = useStore(s => s.sessions)
-  const [targets, setTargets] = useState<Record<string, number>>(loadTargets)
-  const [showAll, setShowAll] = useState(false)
-  const medals       = useMedals()
+  const sessionStats    = useStore(s => s.sessionStats)
+  const sessions        = useStore(s => s.sessions)
+  const statsResets     = useStore(s => s.statsResets)
+  const setStatsReset   = useStore(s => s.setStatsReset)
+  const clearStatsReset = useStore(s => s.clearStatsReset)
+  const [targets, setTargets]   = useState<Record<string, number>>(loadTargets)
+  const [showAll, setShowAll]   = useState(false)
+  const [viewMode, setViewMode] = useState<'ciclo' | 'historico'>('ciclo')
+  const ignoreBaselines = viewMode === 'historico'
+  const medals       = useMedals({ ignoreBaselines })
   const medalByMat   = useMemo(() => new Map(medals.map(m => [m.mat, m])), [medals])
 
   const kpis = useMemo((): MatKpi[] => {
-    // Agrupa sessionStats por mat
+    // Agrupa sessionStats por mat, respeitando o Marco Zero de cada matéria
     const map = new Map<string, { disc: string; total: number; correct: number }>()
     for (const s of sessionStats) {
+      if (!ignoreBaselines) {
+        const base = statsResets[s.mat]?.baseline_date
+        if (base && s.date < base) continue
+      }
       const key = s.mat
       const cur = map.get(key) ?? { disc: s.disc, total: 0, correct: 0 }
       map.set(key, { disc: cur.disc, total: cur.total + s.total, correct: cur.correct + s.correct })
+    }
+
+    // Mantém visível a matéria recém-resetada mesmo sem questões no ciclo ainda
+    if (!ignoreBaselines) {
+      for (const r of Object.values(statsResets)) {
+        if (!map.has(r.mat)) map.set(r.mat, { disc: r.disc, total: 0, correct: 0 })
+      }
     }
 
     // Taxa da sessão mais recente por matéria (usa sessions recentes)
@@ -169,7 +221,7 @@ export function KpiPanel() {
         lastTaxa: lastByMat.get(mat) ?? null,
       }))
       .sort((a, b) => b.total - a.total) // mais estudadas primeiro
-  }, [sessionStats, sessions])
+  }, [sessionStats, sessions, statsResets, ignoreBaselines])
 
   function handleSetTarget(mat: string, val: number) {
     setTargets(prev => {
@@ -179,8 +231,18 @@ export function KpiPanel() {
     })
   }
 
+  function handleReset(disc: string, mat: string) {
+    const ok = window.confirm(
+      `Iniciar um novo ciclo em "${mat}"?\n\n` +
+      `A taxa de acerto e a medalha passarão a contar apenas as questões de hoje em diante. ` +
+      `Seu histórico é preservado e você pode desfazer quando quiser.`,
+    )
+    if (ok) setStatsReset(disc, mat)
+  }
+
   const visible = showAll ? kpis : kpis.slice(0, 6)
-  const belowTarget = kpis.filter(k => k.taxa < (targets[k.mat] ?? DEFAULT_TARGET)).length
+  const belowTarget = kpis.filter(k => k.total > 0 && k.taxa < (targets[k.mat] ?? DEFAULT_TARGET)).length
+  const hasResets = Object.keys(statsResets).length > 0
 
   if (kpis.length === 0) return null
 
@@ -195,7 +257,18 @@ export function KpiPanel() {
             </span>
           )}
         </div>
-        <span className="text-[11px] text-muted">clique na meta para editar</span>
+        <div className="flex items-center gap-3">
+          {hasResets && (
+            <button
+              onClick={() => setViewMode(v => v === 'ciclo' ? 'historico' : 'ciclo')}
+              title="Alternar entre o ciclo atual (Marco Zero) e o histórico completo"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-border/60 text-muted hover:text-text hover:border-border transition-colors"
+            >
+              {viewMode === 'ciclo' ? '◐ Ciclo atual' : '● Histórico completo'}
+            </button>
+          )}
+          <span className="text-[11px] text-muted hidden sm:inline">clique na meta para editar</span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -206,6 +279,9 @@ export function KpiPanel() {
             target={targets[k.mat] ?? DEFAULT_TARGET}
             onSetTarget={handleSetTarget}
             medal={medalByMat.get(k.mat)}
+            baseline={ignoreBaselines ? null : (statsResets[k.mat]?.baseline_date ?? null)}
+            onReset={() => handleReset(k.disc, k.mat)}
+            onUndo={() => clearStatsReset(k.disc, k.mat)}
           />
         ))}
       </div>

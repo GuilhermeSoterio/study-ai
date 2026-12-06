@@ -16,6 +16,7 @@ import { Patentes }     from '@/components/patentes/Patentes'
 import { Leaderboard }  from '@/components/ranking/Leaderboard'
 import { Foco }        from '@/components/foco/Foco'
 import { Conceitos }   from '@/components/estudo/Conceitos'
+import { QuestionDecks } from '@/components/questions/QuestionDecks'
 
 export const router = createHashRouter([
   {
@@ -34,6 +35,7 @@ export const router = createHashRouter([
       { path: 'relatorio',     element: <Relatorio /> },
       { path: 'foco',          element: <Foco /> },
       { path: 'conceitos',     element: <Conceitos /> },
+      { path: 'questoes',      element: <QuestionDecks /> },
       { path: 'diario',        element: <Diario /> },
       { path: 'notas',         element: <Caderno /> },
       { path: 'patentes',         element: <Patentes /> },

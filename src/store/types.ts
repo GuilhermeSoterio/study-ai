@@ -1,4 +1,4 @@
-import type { Session, SessionStat, Flashcard, Conceito, UserConfig, VerbConjugation, VerbSession, CharacterData, PurgeRecord, Questao, RankCard } from '@/types'
+import type { Session, SessionStat, Flashcard, Conceito, UserConfig, VerbConjugation, VerbSession, CharacterData, PurgeRecord, StatsReset, Questao, RankCard, QuestionDeck } from '@/types'
 import type { TNode } from '@/components/personagem/types'
 
 export interface AppState {
@@ -41,6 +41,12 @@ export interface AppState {
   updateRankCard:   (id: string, updates: Partial<RankCard>) => void
   removeRankCard:   (id: string) => void
 
+  // ── Question Decks (quiz de múltipla escolha) ─────────────────────────
+  questionDecks:      QuestionDeck[]
+  addQuestionDeck:    (deck: QuestionDeck) => void
+  updateQuestionDeck: (id: string, updates: Partial<QuestionDeck>) => void
+  removeQuestionDeck: (id: string) => void
+
   // ── Conceitos ─────────────────────────────────────────────────────────
   conceitos:      Conceito[]
   addConceito:    (c: Conceito) => void
@@ -65,6 +71,12 @@ export interface AppState {
     errorsCleared:    number
     challengeCorrect: number
   }) => Promise<void>
+
+  // ── Stats Resets (Marco Zero por matéria) ─────────────────────────────
+  /** Marcos ativos, indexados pelo nome da matéria (mesma chave usada nos KPIs). */
+  statsResets:     Record<string, StatsReset>
+  setStatsReset:   (disc: string, mat: string) => Promise<void>
+  clearStatsReset: (disc: string, mat: string) => Promise<void>
 
   // ── UI ────────────────────────────────────────────────────────────────
   loading: boolean

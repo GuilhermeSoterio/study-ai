@@ -8,6 +8,53 @@ function persistLogged() {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify([...logged]));
 }
 
+// ── Disciplinas da árvore de habilidades ──────────────────────────────────────
+// A árvore casa a sessão por disciplina EXATA (só acento e caixa são ignorados),
+// então "Banco de dados" do breadcrumb do QConcursos não alimenta "Bancos de
+// Dados". Este mapa traduz a taxonomia do QC para os nomes de src/lib/skillTreeBacen.ts.
+// Só é usado quando o ⚙️ da extensão não define disciplina.
+
+const TREE_DISCS = [
+  'Língua Portuguesa', 'Lógica', 'Estatística', 'Direito Administrativo',
+  'Microeconomia', 'Macroeconomia', 'Ciência de Dados', 'Segurança da Informação',
+  'Engenharia de Software', 'Infraestrutura em TI', 'Bancos de Dados', 'Gestão em TI',
+];
+
+const DISC_ALIASES = {
+  'banco de dados': 'Bancos de Dados',
+  'portugues': 'Língua Portuguesa',
+  'lingua portuguesa': 'Língua Portuguesa',
+  'raciocinio logico': 'Lógica',
+  'raciocinio logico e matematico': 'Lógica',
+  'logica': 'Lógica',
+  'estatistica': 'Estatística',
+  'probabilidade e estatistica': 'Estatística',
+  'economia': 'Microeconomia',
+  'redes de computadores': 'Infraestrutura em TI',
+  'sistemas operacionais': 'Infraestrutura em TI',
+  'governanca de ti': 'Gestão em TI',
+  'gerencia de projetos': 'Gestão em TI',
+  'programacao': 'Engenharia de Software',
+  'arquitetura de software': 'Engenharia de Software',
+  'nocoes de informatica': 'Infraestrutura em TI',
+};
+
+function normDisc(s) {
+  return (s || '').toLowerCase().trim().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+// Devolve o nome canônico da disciplina, ou o original se não houver tradução.
+function canonDisc(disc) {
+  const key = normDisc(disc);
+  const exact = TREE_DISCS.find(d => normDisc(d) === key);
+  if (exact) return exact;
+  return DISC_ALIASES[key] || disc;
+}
+
+function isOffTree(disc) {
+  return !TREE_DISCS.some(d => normDisc(d) === normDisc(disc));
+}
+
 async function getConfig() {
   let d = await new Promise(resolve =>
     chrome.storage.local.get(['supabaseUrl', 'anonKey', 'accessToken', 'refreshToken', 'saveFlashcard', 'disc', 'mat'], resolve)
@@ -57,7 +104,7 @@ async function logQuestao(data, config) {
     user_id:    getUserIdFromToken(config.accessToken),
     ts:         Date.now(),
     date,
-    disc:       config.disc || data.disc,
+    disc:       config.disc || canonDisc(data.disc),
     mat:        config.mat  || data.mat,
     banca:      data.banca  || 'Não informada',
     enunciado:  data.questionText || null,
@@ -94,7 +141,7 @@ async function logQuestion(data) {
     user_id: getUserIdFromToken(config.accessToken),
     ts: Date.now(),
     date,
-    disc: config.disc || data.disc,
+    disc: config.disc || canonDisc(data.disc),
     mat: config.mat || data.mat,
     total: 1,
     correct: data.correct ? 1 : 0,
@@ -134,6 +181,13 @@ async function logQuestion(data) {
     } else {
       showToast(data.correct ? '✅ Acerto registrado!' : '❌ Erro registrado!');
     }
+
+    // Avisa quando a disciplina não existe na árvore: a sessão é gravada e
+    // aparece no Histórico, mas não alimenta nenhum nó. O toast é slot único,
+    // então este aviso substitui o de sucesso — é a informação mais útil.
+    if (isOffTree(body.disc)) {
+      showToast(`⚠️ "${body.disc}" fora da árvore — registrada, mas não conta`, '#f59e0b');
+    }
   } else {
     const errText = await res.text().catch(() => '');
     console.log('[StudyBI] Erro API:', res.status, errText);
@@ -162,7 +216,7 @@ async function logFlashcard(data, config) {
       id,
       user_id: getUserIdFromToken(config.accessToken),
       ts: Date.now(),
-      disc: config.disc || data.disc,
+      disc: config.disc || canonDisc(data.disc),
       mat: config.mat || data.mat,
       q: data.questionText,
       a: verso,
@@ -509,9 +563,13 @@ function detectResult(text) {
   // Erro tem prioridade. Cobre dois formatos do QConcursos:
   //  • múltipla escolha: "Você errou! Resposta: B"
   //  • certo/errado (ex. Quadrix): "Incorreta. Gabarito oficial da banca: Certo"
-  // "incorreta" precisa ser testado ANTES de "correta" (contém a substring).
-  if (/você\s+errou|incorreta/i.test(t))         return { isCorrect: false, isWrong: true };
-  if (/você\s+acertou|\bcorreta\b/i.test(t))     return { isCorrect: true,  isWrong: false };
+  // O gatilho de certo/errado é ancorado na frase "(in)correta ... gabarito
+  // oficial" — usar só a palavra "incorreta" dava falso erro, pois ela também
+  // aparece em comentários ("a alternativa X está incorreta") de múltipla escolha.
+  if (/você\s+errou/i.test(t))                                return { isCorrect: false, isWrong: true };
+  if (/incorreta[.\s]*gabarito\s+oficial/i.test(t))           return { isCorrect: false, isWrong: true };
+  if (/você\s+acertou/i.test(t))                              return { isCorrect: true,  isWrong: false };
+  if (/(?:^|[^n])correta[.\s]*gabarito\s+oficial/i.test(t))   return { isCorrect: true,  isWrong: false };
   return { isCorrect: false, isWrong: false };
 }
 

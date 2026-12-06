@@ -134,6 +134,15 @@ export interface PurgeRecord {
   created_at?:    string
 }
 
+/** Marco Zero: data a partir da qual a taxa/medalha de uma matéria é contada. */
+export interface StatsReset {
+  id:            string
+  disc:          string
+  mat:           string
+  baseline_date: string   // 'YYYY-MM-DD'
+  created_at?:   string
+}
+
 export interface Questao {
   id:          string
   user_id:     string
@@ -168,6 +177,30 @@ export interface RankCard {
   reviews: FlashcardReview[]
   ignored?:  boolean
   mastered?: boolean
+}
+
+// ── Questões de múltipla escolha (decks/quiz) ──────────────────────────
+export interface QuizQuestion {
+  id:       string
+  type?:    'multiple' | 'boolean'  // ausente = 'multiple' (retrocompat). 'boolean' = Certo/Errado
+  question: string
+  options:  string[]                // V/F: ['Certo', 'Errado']
+  correct:  number   // índice 0-based da alternativa correta em options (V/F: 0 = Certo, 1 = Errado)
+  note?:    string   // anotação/teoria/cola da questão (escondida por padrão ao resolver)
+}
+
+export interface QuestionDeck {
+  id:             string
+  user_id:        string
+  ts:             number
+  name:           string
+  disc:           string
+  mat:            string
+  questions:      QuizQuestion[]
+  last_score?:    number | null
+  last_total?:    number | null
+  last_taken_at?: number | null
+  created_at?:    string
 }
 
 export type TabName =

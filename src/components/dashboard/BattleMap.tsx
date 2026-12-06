@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { ProtocoloLimpeza, type PurgeTarget } from './ProtocoloLimpeza'
+import { SEASONS, CURRENT_SEASON, seasonRange, inSeason, type Season } from '@/lib/seasons'
+
+function fmtBaseline(date: string) {
+  const [, m, d] = date.split('-')
+  return d && m ? `${d}/${m}` : date
+}
 
 // ── Status (para ordenação e labels) ──────────────────────────────────────────
 
@@ -144,6 +150,7 @@ interface MatNode {
   status:           Status
   isPurgeable:      boolean
   errorsRemaining:  number
+  baseline:         string | null   // Marco Zero ativo (data 'YYYY-MM-DD') ou null
 }
 
 interface DiscZone {
@@ -154,14 +161,29 @@ interface DiscZone {
   status: Status
 }
 
-function useBattleMap(): DiscZone[] {
+// Marco Zero só vale na temporada atual, e só se começou depois do início dela
+function activeBaseline(
+  statsResets: Record<string, { baseline_date: string }>, mat: string,
+): string | null {
+  const base = statsResets[mat]?.baseline_date
+  if (!base) return null
+  if (CURRENT_SEASON.start && base <= CURRENT_SEASON.start) return null
+  return base
+}
+
+function useBattleMap(ignoreBaselines: boolean, season: Season): DiscZone[] {
   const sessions     = useStore(s => s.sessionStats)
   const purgeRecords = useStore(s => s.purgeRecords)
+  const statsResets  = useStore(s => s.statsResets)
 
   return useMemo(() => {
-    // Build purge-credit map: "disc|||mat" → total errors_cleared
+    const range        = seasonRange(season)
+    const useBaselines = !ignoreBaselines && season.id === CURRENT_SEASON.id
+
+    // Build purge-credit map: "disc|||mat" → total errors_cleared (só limpezas da temporada)
     const purgeMap = new Map<string, number>()
     for (const p of purgeRecords) {
+      if (!inSeason(p.purged_at, range)) continue
       const key = `${p.disc}|||${p.mat}`
       purgeMap.set(key, (purgeMap.get(key) ?? 0) + p.errors_cleared)
     }
@@ -169,6 +191,13 @@ function useBattleMap(): DiscZone[] {
     const discMap = new Map<string, Map<string, { total: number; correct: number }>>()
 
     for (const s of sessions) {
+      // Temporada: só sessões dentro do intervalo
+      if (!inSeason(s.date, range)) continue
+      // Marco Zero: ignora sessões anteriores ao início do ciclo da matéria
+      if (useBaselines) {
+        const base = activeBaseline(statsResets, s.mat)
+        if (base && s.date < base) continue
+      }
       if (!discMap.has(s.disc)) discMap.set(s.disc, new Map())
       const inner = discMap.get(s.disc)!
       const cur   = inner.get(s.mat) ?? { total: 0, correct: 0 }
@@ -179,13 +208,15 @@ function useBattleMap(): DiscZone[] {
     for (const [disc, matMap] of discMap) {
       const mats: MatNode[] = [...matMap.entries()]
         .map(([mat, v]) => {
-          const purgeCredits     = purgeMap.get(`${disc}|||${mat}`) ?? 0
+          const baseline         = useBaselines ? activeBaseline(statsResets, mat) : null
+          // Num ciclo novo, os créditos de limpeza antigos não se aplicam
+          const purgeCredits     = baseline ? 0 : (purgeMap.get(`${disc}|||${mat}`) ?? 0)
           const effectiveCorrect = Math.min(v.total, v.correct + purgeCredits)
           const taxa             = v.total > 0 ? Math.round((effectiveCorrect / v.total) * 100) : 0
           const rawErrors        = v.total - v.correct
           const errorsRemaining  = Math.max(0, rawErrors - purgeCredits)
           const isPurgeable      = taxa < 70 && v.total >= 5 && errorsRemaining > 0
-          return { mat, ...v, taxa, status: getStatus(taxa), isPurgeable, errorsRemaining }
+          return { mat, ...v, taxa, status: getStatus(taxa), isPurgeable, errorsRemaining, baseline }
         })
         .sort((a, b) => b.total - a.total)
 
@@ -200,7 +231,7 @@ function useBattleMap(): DiscZone[] {
       const order: Record<Status, number> = { pressao: 0, instavel: 1, consolidada: 2 }
       return order[a.status] - order[b.status]
     })
-  }, [sessions, purgeRecords])
+  }, [sessions, purgeRecords, statsResets, ignoreBaselines, season])
 }
 
 // ── Matéria mais urgente ──────────────────────────────────────────────────────
@@ -218,7 +249,9 @@ function useHotMat(zones: DiscZone[]): string | null {
 
 // ── MatBlock ──────────────────────────────────────────────────────────────────
 
-function MatBlock({ node, isHot, onPurge }: { node: MatNode; isHot: boolean; onPurge: () => void }) {
+function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
+  node: MatNode; isHot: boolean; showReset: boolean; onPurge: () => void; onReset: () => void
+}) {
   const [hover, setHover] = useState(false)
   const size  = Math.max(56, Math.round(Math.sqrt(node.total) * 9))
   const ks    = kintsugiBlock(node.taxa, isHot)
@@ -265,6 +298,25 @@ function MatBlock({ node, isHot, onPurge }: { node: MatNode; isHot: boolean; onP
         </div>
       )}
 
+      {/* Botão de Marco Zero — reset do ciclo desta matéria */}
+      {showReset && (hover || node.baseline) && (
+        <button
+          type="button"
+          onClick={e => { e.stopPropagation(); onReset() }}
+          className="absolute -top-2 -left-2 w-5 h-5 rounded-full flex items-center justify-center text-[10px] z-10 transition-transform hover:scale-110 active:scale-95"
+          style={{
+            background: node.baseline ? 'rgba(212,160,23,0.92)' : 'rgba(28,26,42,0.90)',
+            border:     `1.5px solid ${node.baseline ? 'rgba(245,208,107,0.85)' : 'rgba(120,115,150,0.65)'}`,
+            color:      node.baseline ? 'rgba(28,16,4,0.95)' : 'rgba(210,205,230,0.92)',
+          }}
+          title={node.baseline
+            ? `Ciclo ativo desde ${fmtBaseline(node.baseline)} — clique para desfazer`
+            : 'Iniciar novo ciclo (Marco Zero) — recontar a taxa a partir de hoje'}
+        >
+          ⟲
+        </button>
+      )}
+
       {/* Badge de alerta de limpeza */}
       {node.isPurgeable && (
         <button
@@ -296,6 +348,7 @@ function MatBlock({ node, isHot, onPurge }: { node: MatNode; isHot: boolean; onP
               {STATUS_LABEL[node.status].label} · {node.taxa}%
             </div>
             <div style={{ color: 'rgba(165,150,125,0.80)' }}>{node.correct}/{node.total} questões</div>
+            {node.baseline && <div className="text-[10px] mt-0.5" style={{ color: 'rgba(245,208,107,0.90)' }}>⟲ Ciclo desde {fmtBaseline(node.baseline)}</div>}
             {isHot && <div className="text-[10px] mt-0.5" style={{ color: '#ff9060' }}>🔥 Alvo prioritário</div>}
             {node.isPurgeable && <div className="text-[10px] mt-0.5" style={{ color: 'rgba(240,140,110,0.90)' }}>☢ Protocolo de Limpeza disponível</div>}
           </div>
@@ -308,10 +361,12 @@ function MatBlock({ node, isHot, onPurge }: { node: MatNode; isHot: boolean; onP
 
 // ── DiscZoneCard ──────────────────────────────────────────────────────────────
 
-function DiscZoneCard({ zone, hotMat, onPurge }: {
-  zone:    DiscZone
-  hotMat:  string | null
-  onPurge: (target: PurgeTarget) => void
+function DiscZoneCard({ zone, hotMat, showReset, onPurge, onReset }: {
+  zone:      DiscZone
+  hotMat:    string | null
+  showReset: boolean
+  onPurge:   (target: PurgeTarget) => void
+  onReset:   (disc: string, mat: string, baseline: string | null) => void
 }) {
   const kz   = kintsugiZone(zone.taxa)
   const icon = getDiscIcon(zone.disc)
@@ -358,6 +413,8 @@ function DiscZoneCard({ zone, hotMat, onPurge }: {
             key={m.mat}
             node={m}
             isHot={m.mat === hotMat}
+            showReset={showReset}
+            onReset={() => onReset(zone.disc, m.mat, m.baseline)}
             onPurge={() => onPurge({
               disc:            zone.disc,
               mat:             m.mat,
@@ -409,16 +466,72 @@ function Legend() {
 
 // ── Root ──────────────────────────────────────────────────────────────────────
 
+// ── Seletor de temporada ──────────────────────────────────────────────────────
+
+function SeasonPicker({ value, onChange }: { value: number; onChange: (id: number) => void }) {
+  return (
+    <div
+      className="flex items-center rounded-full p-0.5"
+      style={{ background: 'rgba(28,26,42,0.55)', border: '1px solid rgba(212,160,23,0.30)' }}
+      role="tablist"
+      aria-label="Temporada"
+    >
+      {SEASONS.map(s => {
+        const active = s.id === value
+        return (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(s.id)}
+            title={s.start ? `${s.label} — desde ${fmtBaseline(s.start)}` : `${s.label} — histórico até o início da próxima`}
+            className="text-[10px] font-black px-2 py-0.5 rounded-full transition-colors"
+            style={active
+              ? { background: 'rgba(212,160,23,0.90)', color: 'rgba(28,16,4,0.95)' }
+              : { background: 'transparent', color: 'rgba(210,205,230,0.75)' }}
+          >
+            T{s.id}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function BattleMap() {
-  const zones  = useBattleMap()
+  const allSessions     = useStore(s => s.sessionStats)
+  const statsResets     = useStore(s => s.statsResets)
+  const setStatsReset   = useStore(s => s.setStatsReset)
+  const clearStatsReset = useStore(s => s.clearStatsReset)
+  const [seasonId, setSeasonId] = useState(CURRENT_SEASON.id)
+  const season    = SEASONS.find(s => s.id === seasonId) ?? CURRENT_SEASON
+  const isCurrent = season.id === CURRENT_SEASON.id
+  const [viewMode, setViewMode] = useState<'ciclo' | 'historico'>('ciclo')
+  const ignoreBaselines = viewMode === 'historico'
+  const zones  = useBattleMap(ignoreBaselines, season)
   const hotMat = useHotMat(zones)
   const [purgeTarget, setPurgeTarget] = useState<PurgeTarget | null>(null)
 
-  if (zones.length === 0) return null
+  if (allSessions.length === 0) return null
 
   const ferros    = zones.filter(z => z.status === 'pressao').length
   const ouros     = zones.filter(z => z.status === 'consolidada').length
   const alertCount = zones.flatMap(z => z.mats).filter(m => m.isPurgeable).length
+  const hasResets  = isCurrent && Object.keys(statsResets).some(mat => activeBaseline(statsResets, mat))
+
+  function handleReset(disc: string, mat: string, baseline: string | null) {
+    if (baseline) {
+      if (window.confirm(`Desfazer o ciclo de "${mat}"?\n\nA taxa volta a contar desde o início. Nada é apagado.`))
+        clearStatsReset(disc, mat)
+    } else {
+      if (window.confirm(
+        `Iniciar um novo ciclo em "${mat}"?\n\n` +
+        `A taxa passará a contar apenas as questões de hoje em diante. ` +
+        `Seu histórico é preservado e você pode desfazer quando quiser.`,
+      )) setStatsReset(disc, mat)
+    }
+  }
 
   return (
     <>
@@ -427,6 +540,7 @@ export function BattleMap() {
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[13px] font-bold text-text">🗺️ Mapa de Frentes</span>
+            <SeasonPicker value={seasonId} onChange={id => { setSeasonId(id); setViewMode('ciclo') }} />
             {ferros > 0 && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full"
                 style={{ background: 'rgba(72,68,92,0.35)', color: 'rgba(165,150,200,0.9)', border: '1px solid rgba(90,85,115,0.5)' }}>
@@ -445,16 +559,49 @@ export function BattleMap() {
                 ☢ {alertCount} alerta{alertCount !== 1 ? 's' : ''}
               </span>
             )}
+            {hasResets && (
+              <button
+                onClick={() => setViewMode(v => v === 'ciclo' ? 'historico' : 'ciclo')}
+                title="Alternar entre o ciclo atual (Marco Zero) e o histórico completo"
+                className="text-[10px] font-black px-2 py-0.5 rounded-full transition-colors"
+                style={{ background: 'rgba(212,160,23,0.12)', color: 'rgba(245,208,107,0.95)', border: '1px solid rgba(212,160,23,0.35)' }}
+              >
+                {viewMode === 'ciclo' ? '◐ Ciclo atual' : '● Histórico completo'}
+              </button>
+            )}
           </div>
           <Legend />
         </div>
 
         {/* Grid de zonas */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {zones.map(z => (
-            <DiscZoneCard key={z.disc} zone={z} hotMat={hotMat} onPurge={setPurgeTarget} />
-          ))}
-        </div>
+        {zones.length === 0 ? (
+          <div
+            className="rounded-card px-4 py-6 text-center space-y-1"
+            style={{ background: 'rgba(28,26,42,0.35)', border: '1px dashed rgba(212,160,23,0.35)' }}
+          >
+            <div className="text-[13px] font-black" style={{ color: 'rgba(245,208,107,0.95)' }}>
+              ⚒️ {season.label}{season.start ? ` — desde ${fmtBaseline(season.start)}` : ''}
+            </div>
+            <div className="text-[11px] text-muted">
+              {isCurrent
+                ? 'Forja zerada. Registre questões para começar a temperar as frentes desta temporada.'
+                : 'Nenhuma questão registrada nesta temporada.'}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {zones.map(z => (
+              <DiscZoneCard
+                key={z.disc}
+                zone={z}
+                hotMat={hotMat}
+                showReset={isCurrent && !ignoreBaselines}
+                onPurge={setPurgeTarget}
+                onReset={handleReset}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {purgeTarget && (

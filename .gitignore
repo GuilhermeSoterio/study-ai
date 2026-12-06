@@ -3,3 +3,5 @@ config.js
 dist/
 .claude/
 *.png
+node_modules/
+Novo Documento de Texto.txt
