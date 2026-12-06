@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useStore } from '@/store'
 import { useMedals, type MatMedal } from '@/hooks/useMedals'
+import { useScopedSessionStats, useScopedSessions } from '@/lib/seasonScope'
 
 const DEFAULT_TARGET = 75
 const LS_KEY = 'newage_kpi_targets'
@@ -172,8 +173,8 @@ function KpiCard({ kpi, target, onSetTarget, medal, baseline, onReset, onUndo }:
 }
 
 export function KpiPanel() {
-  const sessionStats    = useStore(s => s.sessionStats)
-  const sessions        = useStore(s => s.sessions)
+  const sessionStats    = useScopedSessionStats()
+  const sessions        = useScopedSessions()
   const statsResets     = useStore(s => s.statsResets)
   const setStatsReset   = useStore(s => s.setStatsReset)
   const clearStatsReset = useStore(s => s.clearStatsReset)

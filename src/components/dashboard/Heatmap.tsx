@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { useStore } from '@/store'
 import { useEliteDays, ELITE_TAXA, ELITE_MIN_Q } from '@/hooks/useMedals'
 import { Card, CardLabel } from '@/components/ui/Card'
 import { localDate } from '@/lib/utils'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 function volumeLevel(count: number) {
   if (count === 0) return 0
@@ -24,7 +24,7 @@ const ELITE_COLOR  = '#d4a017'
 const ELITE_BORDER = '#b8860b'
 
 export function Heatmap() {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const eliteDays    = useEliteDays(ELITE_TAXA, ELITE_MIN_Q)
   const eliteSet     = useMemo(() => new Set(eliteDays.map(d => d.date)), [eliteDays])
 

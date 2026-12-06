@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useStore } from '@/store'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 // ── Thresholds (configuráveis via UI) ─────────────────────────────────────────
 
@@ -22,7 +22,7 @@ interface VulnEntry {
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 function useVulnerabilities(accuracyThreshold: number, inactivityDays: number): VulnEntry[] {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
 
   return useMemo(() => {
     const statsMap = new Map<string, {

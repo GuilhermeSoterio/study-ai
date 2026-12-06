@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { inSeason } from '@/lib/seasons'
+import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
 
 type SortKey = 'volume' | 'taxa'
 
@@ -22,7 +24,9 @@ function initials(name: string): string {
 // ── Top 10 Matérias ───────────────────────────────────────────────────────────
 
 function TopMats() {
-  const sessionStats = useStore(s => s.sessionStats)
+  // Top 10 só da temporada atual: matérias do concurso anterior não aparecem.
+  const allStats     = useStore(s => s.sessionStats)
+  const sessionStats = useMemo(() => allStats.filter(s => inSeason(s.date, CURRENT_SEASON_RANGE)), [allStats])
   const [sort, setSort] = useState<SortKey>('volume')
 
   const top = useMemo(() => {

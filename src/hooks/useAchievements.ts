@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { useStore } from '@/store'
 import { useEliteDays } from './useMedals'
 import { localDate } from '@/lib/utils'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -183,7 +183,7 @@ function computeStreak(dates: Set<string>): { current: number; best: number } {
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useAchievements(): { achievements: Achievement[]; stats: ComputedStats } {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const eliteDaysList = useEliteDays()
 
   return useMemo(() => {
@@ -305,7 +305,7 @@ function resolvePrecisao(taxa: number, totalQ: number, tiers: PrecisaoTier[]): D
 }
 
 export function useDiscAchievements(): DiscAchievementRow[] {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
 
   return useMemo(() => {
     const map = new Map<string, { totalQ: number; totalCorrect: number; sessions: number }>()

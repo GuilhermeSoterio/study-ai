@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
 import type { SessionStat } from '@/types'
+import { useScopedSessionStats, useScopedSessions } from '@/lib/seasonScope'
 
 function todayStr() {
   return localDate()
@@ -45,8 +46,8 @@ function calcBestStreak(stats: SessionStat[]) {
 export function useStats() {
   // sessionStats = all-time, lightweight (6 colunas) — para totais, streak, acc
   // sessions     = 500 recentes, completo — para daily/weekly/monthly
-  const sessionStats = useStore(s => s.sessionStats)
-  const sessions     = useStore(s => s.sessions)
+  const sessionStats = useScopedSessionStats()
+  const sessions     = useScopedSessions()
   const config       = useStore(s => s.config)
 
   return useMemo(() => {

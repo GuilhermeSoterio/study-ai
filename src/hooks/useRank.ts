@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 export interface RankInfo {
   name:         string
@@ -47,7 +48,7 @@ function calcSubLevel(pct: number): { subLevel: 'N1' | 'N2' | 'N3'; subLabel: st
 }
 
 export function useRank(): RankInfo {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const flashcards   = useStore(s => s.flashcards)
   const config       = useStore(s => s.config)
 

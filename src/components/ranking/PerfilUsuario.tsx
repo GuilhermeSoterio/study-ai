@@ -226,45 +226,100 @@ export function PerfilUsuario() {
   const recent   = discFilter ? data.recent.filter(r => r.disc === discFilter) : data.recent
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="max-w-6xl mx-auto space-y-4">
       <button onClick={() => navigate('/ranking')} className="text-[12px] text-muted hover:text-text">← Ranking</button>
 
-      {/* Cabeçalho */}
-      <div className="bg-surface border border-border rounded-card p-5 flex items-center gap-5 flex-wrap">
-        <div
-          className="relative w-20 h-20 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[34px] select-none"
-          style={{ background: 'rgba(255,255,255,0.05)', border: `3px solid ${rank.color}` }}
-        >
-          {rank.avatar}
-          {profile.avatar_url && (
-            <img src={profile.avatar_url} alt={profile.display_name} className="absolute inset-0 w-full h-full object-cover" />
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-[24px] font-black text-text leading-tight truncate">
-            {profile.display_name}
-            {isMe && <span className="text-[12px] font-normal text-muted ml-2">(você)</span>}
+      <div className="grid lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
+
+        {/* ── Coluna lateral: foto em destaque ─────────────────────────────── */}
+        <aside className="lg:sticky lg:top-4 space-y-3">
+          <div className="bg-surface border border-border rounded-card overflow-hidden">
+            {/* Faixa na cor da patente */}
+            <div className="h-1.5" style={{ background: rank.color }} />
+
+            {/* Foto grande */}
+            <div className="relative aspect-[4/5] bg-surface2 flex items-center justify-center select-none">
+              <span className="text-[96px] leading-none opacity-80">{rank.avatar}</span>
+              {profile.avatar_url && (
+                <img
+                  src={profile.avatar_url}
+                  alt={profile.display_name}
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+              )}
+              {/* Selo da patente sobre a foto */}
+              <div
+                className="absolute left-3 bottom-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold backdrop-blur-sm"
+                style={{ background: 'rgba(15,15,20,0.72)', color: rank.color, border: `1px solid ${rank.color}66` }}
+              >
+                <span>{rank.insig}</span>
+                <span>{rank.name}</span>
+              </div>
+            </div>
+
+            {/* Identidade */}
+            <div className="p-4 space-y-3">
+              <div>
+                <div className="text-[22px] font-black text-text leading-tight break-words">
+                  {profile.display_name}
+                </div>
+                {isMe && <div className="text-[11px] text-muted mt-0.5">Este é o seu perfil</div>}
+              </div>
+
+              {/* Progresso da meta */}
+              <div className="space-y-1">
+                <div className="flex justify-between text-[11px]">
+                  <span className="text-muted">Meta de {profile.big_goal.toLocaleString('pt-BR')} questões</span>
+                  <span className="font-bold tabular-nums" style={{ color: rank.color }}>{rank.pct}%</span>
+                </div>
+                <div className="h-2 bg-surface3 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${rank.pct}%`, background: rank.color }} />
+                </div>
+              </div>
+
+              <div className="border-t border-border/60 pt-3 space-y-1.5 text-[12px]">
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">Membro desde</span>
+                  <span className="text-text tabular-nums">{fmtDate(profile.joined_at)}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">Último estudo</span>
+                  <span className="text-text tabular-nums">{totals.last_date ? fmtDate(totals.last_date) : '—'}</span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span className="text-muted">Meta diária</span>
+                  <span className="text-text tabular-nums">{profile.daily_goal} q</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="text-[12px] font-bold mt-1" style={{ color: rank.color }}>
-            {rank.insig} {rank.name}
-            <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta de {profile.big_goal.toLocaleString('pt-BR')} questões</span>
+
+          {/* Material de estudo */}
+          <div className="bg-surface border border-border rounded-card p-4 space-y-2">
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted">Material de estudo</div>
+            {([
+              ['Flashcards', counts.flashcards],
+              ['Conceitos',  counts.conceitos],
+              ['EloCards',   counts.rank_cards],
+            ] as const).map(([label, n]) => (
+              <div key={label} className="flex justify-between text-[12px]">
+                <span className="text-muted">{label}</span>
+                <span className="font-bold text-text tabular-nums">{n.toLocaleString('pt-BR')}</span>
+              </div>
+            ))}
           </div>
-          <div className="text-[11px] text-dim mt-1">
-            Membro desde {fmtDate(profile.joined_at)}
-            {totals.last_date && <> · Último estudo em {fmtDate(totals.last_date)}</>}
-          </div>
-        </div>
-      </div>
+        </aside>
+
+        {/* ── Conteúdo ─────────────────────────────────────────────────────── */}
+        <div className="space-y-4 min-w-0">
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
         <Stat label="Questões"       value={totals.questions.toLocaleString('pt-BR')} sub={`${totals.correct.toLocaleString('pt-BR')} acertos`} />
         <Stat label="Acerto"         value={`${accuracy}%`} color={totals.questions > 0 ? accColor(accuracy) : undefined} />
         <Stat label="Sessões"        value={totals.sessions.toLocaleString('pt-BR')} />
         <Stat label="Dias estudados" value={totals.study_days.toLocaleString('pt-BR')} sub={`média ${derived.avgPerDay} q/dia`} />
         <Stat label="Sequência"      value={`${derived.streak} ${derived.streak === 1 ? 'dia' : 'dias'}`} sub={`recorde: ${derived.best}`} />
-        <Stat label="Material"       value={(counts.flashcards + counts.conceitos + counts.rank_cards).toLocaleString('pt-BR')}
-              sub={`${counts.flashcards} flash · ${counts.conceitos} conc · ${counts.rank_cards} elo`} />
       </div>
 
       {totals.questions === 0 ? (
@@ -293,7 +348,7 @@ export function PerfilUsuario() {
             <DailyChart daily={data.daily} days={days} />
           </Card>
 
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid xl:grid-cols-2 gap-4">
             {/* Disciplinas */}
             <Card title="Por disciplina">
               <div className="space-y-3">
@@ -326,7 +381,7 @@ export function PerfilUsuario() {
           </div>
 
           {/* Pontos fortes / fracos */}
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid xl:grid-cols-2 gap-4">
             {([
               ['Pontos fortes', derived.strong],
               ['Pontos a melhorar', derived.weak],
@@ -405,6 +460,8 @@ export function PerfilUsuario() {
           </Card>
         </>
       )}
+        </div>
+      </div>
     </div>
   )
 }

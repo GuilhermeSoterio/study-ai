@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useStore } from '@/store'
 import { Card, CardLabel } from '@/components/ui/Card'
 import { localDate } from '@/lib/utils'
+import { useScopedSessions } from '@/lib/seasonScope'
 
 function pct(a: number, b: number) {
   return b === 0 ? 0 : Math.round((a / b) * 100)
@@ -22,7 +22,7 @@ interface BancaStat {
 }
 
 function useBancaStats(): { all: BancaStat[]; official: BancaStat[] } {
-  const sessions = useStore(s => s.sessions)
+  const sessions = useScopedSessions()
   return useMemo(() => {
     const map = new Map<string, { total: number; correct: number }>()
     for (const s of sessions) {
@@ -161,7 +161,7 @@ interface MatFraca {
 }
 
 function useMatFraca(minQuestions = 3): MatFraca[] {
-  const sessions = useStore(s => s.sessions)
+  const sessions = useScopedSessions()
   return useMemo(() => {
     // banca → mat → { total, correct }
     const map = new Map<string, Map<string, { total: number; correct: number }>>()
@@ -243,7 +243,7 @@ function diversityScore(shares: number[]): number {
 }
 
 function Diversificacao() {
-  const sessions = useStore(s => s.sessions)
+  const sessions = useScopedSessions()
   const [period, setPeriod] = useState(30)
 
   const { items, score } = useMemo(() => {
@@ -349,7 +349,7 @@ interface TendenciaStat {
 }
 
 function useTendencias(recenteSessions = 5): TendenciaStat[] {
-  const sessions = useStore(s => s.sessions)
+  const sessions = useScopedSessions()
   return useMemo(() => {
     const NON_BANCA = new Set(['chatgpt', 'chat gpt', 'não informada'])
 
@@ -483,7 +483,7 @@ const ERROR_META: Record<string, { label: string; color: string; bg: string }> =
 }
 
 function ErrosPanel() {
-  const sessions = useStore(s => s.sessions)
+  const sessions = useScopedSessions()
 
   const stats = useMemo(() => {
     const map: Record<string, number> = {}

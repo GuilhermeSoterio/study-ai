@@ -13,13 +13,38 @@ import { BattleMap } from './BattleMap'
 import { OperationMode } from './OperationMode'
 import { AchievementGallery } from './AchievementGallery'
 import { MoralBar } from './MoralBar'
+import { SeasonScope } from '@/lib/seasonScope'
+import { CURRENT_SEASON } from '@/lib/seasons'
 
+// A página inicial mostra só a temporada atual (o concurso anterior fica em
+// Análise/Histórico). O escopo precisa envolver os componentes que leem sessões.
 export function Dashboard() {
+  return (
+    <SeasonScope>
+      <DashboardContent />
+    </SeasonScope>
+  )
+}
+
+function SeasonBadge() {
+  if (!CURRENT_SEASON.start) return null
+  const [y, m, d] = CURRENT_SEASON.start.split('-')
+  return (
+    <div className="flex items-center gap-2 text-[11px] text-muted px-0.5">
+      <span className="font-black uppercase tracking-widest text-primary">{CURRENT_SEASON.label}</span>
+      <span>· dados desde {d}/{m}/{y} · histórico completo em Performance</span>
+    </div>
+  )
+}
+
+function DashboardContent() {
   const { total, correct, errors, streak, bestStreak, weekTotal, monthTotal } = useStats()
   const tip = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length]
 
   return (
     <div className="space-y-3">
+
+      <SeasonBadge />
 
       {/* ── COCKPIT ─────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_2fr_1fr] gap-3 items-start">

@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { useStore } from '@/store'
 import { Card, CardLabel } from '@/components/ui/Card'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 export function TopSubjects() {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
 
   const subjects = useMemo(() => {
     const map: Record<string, { total: number; correct: number }> = {}

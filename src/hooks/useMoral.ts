@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
 import type { SessionStat } from '@/types'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 function dateNDaysAgo(n: number): string {
   const d = new Date()
@@ -35,7 +36,7 @@ export interface MoralInfo {
 const WINDOW = 13
 
 export function useMoral(): MoralInfo {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const config       = useStore(s => s.config)
 
   return useMemo(() => {

@@ -4,10 +4,10 @@ import {
   Chart as ChartJS, CategoryScale, LinearScale,
   BarElement, Tooltip, Legend,
 } from 'chart.js'
-import { useStore } from '@/store'
 import { Card, CardLabel } from '@/components/ui/Card'
 import { localDate } from '@/lib/utils'
 import { useTheme } from '@/hooks/useTheme'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend)
 
@@ -36,7 +36,7 @@ function makeChartOptions(dark: boolean) {
 }
 
 export function DailyChart() {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const { dark } = useTheme()
 
   const chartData = useMemo(() => {
@@ -69,7 +69,7 @@ export function DailyChart() {
 }
 
 export function DiscChart() {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const COLORS = ['#4a7c59','#d4a017','#c0392b','#3a6648','#8b7355','#6b8e5a','#9a9485','#8b0000']
 
   const data = useMemo(() => {

@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
+import { useScopedSessionStats } from '@/lib/seasonScope'
 
 // ── Medal tiers ───────────────────────────────────────────────────────────────
 
@@ -48,7 +49,7 @@ export interface MatMedal {
 }
 
 export function useMedals(opts?: { ignoreBaselines?: boolean }): MatMedal[] {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
   const statsResets  = useStore(s => s.statsResets)
   const ignore       = opts?.ignoreBaselines ?? false
 
@@ -96,7 +97,7 @@ export const ELITE_TAXA = 80
 export const ELITE_MIN_Q = 10
 
 export function useEliteDays(minTaxa = ELITE_TAXA, minQ = ELITE_MIN_Q): EliteDay[] {
-  const sessionStats = useStore(s => s.sessionStats)
+  const sessionStats = useScopedSessionStats()
 
   return useMemo(() => {
     const map = new Map<string, { total: number; correct: number }>()
