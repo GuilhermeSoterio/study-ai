@@ -251,3 +251,12 @@ CREATE TABLE IF NOT EXISTS stats_resets (
 );
 ALTER TABLE stats_resets ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "own_stats_resets" ON stats_resets FOR ALL USING (auth.uid() = user_id);
+
+-- NÍVEIS DE MATÉRIA (Conceitos) — mapa disc → mat → nível, uma linha por usuário
+CREATE TABLE IF NOT EXISTS mat_levels (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  data    JSONB NOT NULL DEFAULT '{}'
+);
+ALTER TABLE mat_levels ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "own_mat_levels" ON mat_levels;
+CREATE POLICY "own_mat_levels" ON mat_levels FOR ALL USING (auth.uid() = user_id);

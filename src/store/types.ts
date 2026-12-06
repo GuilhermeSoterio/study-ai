@@ -1,4 +1,4 @@
-import type { Session, SessionStat, Flashcard, Conceito, UserConfig, VerbConjugation, VerbSession, CharacterData, PurgeRecord, StatsReset, Questao, RankCard, QuestionDeck } from '@/types'
+import type { Session, SessionStat, Flashcard, Conceito, UserConfig, VerbConjugation, VerbSession, CharacterData, PurgeRecord, StatsReset, Questao, RankCard, QuestionDeck, MatLevels } from '@/types'
 import type { TNode } from '@/components/personagem/types'
 
 export interface AppState {
@@ -52,6 +52,8 @@ export interface AppState {
   addConceito:    (c: Conceito) => void
   updateConceito: (id: string, updates: Partial<Conceito>) => void
   removeConceito: (id: string) => void
+  matLevels:      MatLevels
+  setMatLevel:    (disc: string, mat: string, level: number | null) => void
 
   // ── Config ────────────────────────────────────────────────────────────
   config:    UserConfig

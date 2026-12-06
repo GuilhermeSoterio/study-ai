@@ -336,3 +336,12 @@ CREATE TABLE IF NOT EXISTS skill_tree (
 ALTER TABLE skill_tree ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "skill_tree_read" ON skill_tree;
 CREATE POLICY "skill_tree_read" ON skill_tree FOR SELECT USING (auth.uid() IS NOT NULL);
+
+-- NÍVEIS DE MATÉRIA (Conceitos) — mapa disc → mat → nível, uma linha por usuário
+CREATE TABLE IF NOT EXISTS mat_levels (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  data    JSONB NOT NULL DEFAULT '{}'
+);
+ALTER TABLE mat_levels ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "own_mat_levels" ON mat_levels;
+CREATE POLICY "own_mat_levels" ON mat_levels FOR ALL USING (auth.uid() = user_id);

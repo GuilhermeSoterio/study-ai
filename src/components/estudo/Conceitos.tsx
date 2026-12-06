@@ -7,6 +7,59 @@ import type { Conceito } from '@/types'
 
 type Tab = 'materias' | 'revisar' | 'novo'
 
+const LEVEL_OPTIONS = [1, 2, 3, 4, 5]
+
+// Agrupa itens de uma disciplina por nível da matéria: Nível 1, 2, … e por
+// último "Sem nível". Dentro de cada nível mantém a ordem recebida.
+function groupByLevel<T>(
+  items: T[],
+  matOf: (item: T) => string,
+  levels: Record<string, number> | undefined,
+): { level: number | null; items: T[] }[] {
+  const map = new Map<number | null, T[]>()
+  for (const it of items) {
+    const lv = levels?.[matOf(it)] ?? null
+    if (!map.has(lv)) map.set(lv, [])
+    map.get(lv)!.push(it)
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity))
+    .map(([level, items]) => ({ level, items }))
+}
+
+function LevelHeader({ level, count, right }: { level: number | null; count: number; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between px-1 pt-1">
+      <div className="flex items-center gap-2">
+        <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border ${
+          level === null ? 'text-dim border-border' : 'text-primary border-primary/40 bg-primary/10'
+        }`}>
+          {level === null ? 'Sem nível' : `Nível ${level}`}
+        </span>
+        <span className="text-[10px] text-muted">{count} matéria{count !== 1 ? 's' : ''}</span>
+      </div>
+      {right}
+    </div>
+  )
+}
+
+function LevelSelect({ disc, mat }: { disc: string; mat: string }) {
+  const level       = useStore(s => s.matLevels[disc]?.[mat] ?? null)
+  const setMatLevel = useStore(s => s.setMatLevel)
+  return (
+    <select
+      value={level ?? ''}
+      onClick={e => e.stopPropagation()}
+      onChange={e => setMatLevel(disc, mat, e.target.value ? Number(e.target.value) : null)}
+      title="Nível da matéria"
+      className="bg-surface2 border border-border rounded px-1.5 py-0.5 text-[10px] text-muted focus:outline-none focus:border-primary"
+    >
+      <option value="">Sem nível</option>
+      {LEVEL_OPTIONS.map(n => <option key={n} value={n}>Nível {n}</option>)}
+    </select>
+  )
+}
+
 // ── Card de conceito (expandível) ─────────────────────────────────────────────
 
 function ConceitoCard({ c }: { c: Conceito }) {
@@ -182,6 +235,7 @@ function ConceitoCard({ c }: { c: Conceito }) {
 function TabMaterias() {
   const conceitos = useStore(s => s.conceitos)
   const discMap   = useStore(s => s.disc)
+  const matLevels = useStore(s => s.matLevels)
   const [search, setSearch]           = useState('')
   const [openGroups, setOpenGroups]   = useState<Set<string>>(new Set())
 
@@ -246,14 +300,18 @@ function TabMaterias() {
       {groups.map(([discName, matMap]) => (
         <div key={discName} className="space-y-1">
           <div className="text-[11px] font-black uppercase tracking-wider text-muted px-1">{discName}</div>
-          {[...matMap.entries()].map(([matName, cards]) => {
+          {groupByLevel([...matMap.entries()], ([m]) => m, matLevels[discName]).map(({ level, items }) => (
+          <div key={level ?? 'none'} className="space-y-1">
+          <LevelHeader level={level} count={items.length} />
+          {items.map(([matName, cards]) => {
             const key = `${discName}__${matName}`
             const open = openGroups.has(key)
             const dueN = cards.filter(c => isDue(c.reviews)).length
             return (
               <div key={matName} className="bg-surface border border-border rounded-card overflow-hidden">
-                <button
-                  className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-surface2 transition-colors"
+                <div
+                  role="button"
+                  className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-surface2 transition-colors cursor-pointer"
                   onClick={() => toggleGroup(key)}
                 >
                   <div className="flex items-center gap-2">
@@ -265,8 +323,11 @@ function TabMaterias() {
                       </span>
                     )}
                   </div>
-                  <span className="text-dim text-xs">{open ? '▲' : '▼'}</span>
-                </button>
+                  <div className="flex items-center gap-2">
+                    <LevelSelect disc={discName} mat={matName} />
+                    <span className="text-dim text-xs">{open ? '▲' : '▼'}</span>
+                  </div>
+                </div>
                 {open && (
                   <div className="border-t border-border/50 p-3 space-y-2">
                     {cards.map(c => <ConceitoCard key={c.id} c={c} />)}
@@ -275,6 +336,8 @@ function TabMaterias() {
               </div>
             )
           })}
+          </div>
+          ))}
         </div>
       ))}
     </div>
@@ -678,6 +741,7 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
 
 function TabRevisar() {
   const conceitos = useStore(s => s.conceitos)
+  const matLevels = useStore(s => s.matLevels)
 
   // Agrupa por "disc__mat", calcula due total e due p/ matéria
   const groups = useMemo(() => {
@@ -740,6 +804,14 @@ function TabRevisar() {
     })
   }
 
+  function toggleKeys(keys: string[], on: boolean) {
+    setSelected(prev => {
+      const next = new Set(prev)
+      for (const k of keys) on ? next.add(k) : next.delete(k)
+      return next
+    })
+  }
+
   const totalDue = [...selected].reduce((sum, key) => {
     const g = groups.find(g => `${g.disc}__${g.mat}` === key)
     return sum + (g?.due ?? 0)
@@ -761,7 +833,24 @@ function TabRevisar() {
         {byDisc.map(([discName, mats]) => (
           <div key={discName} className="space-y-1">
             <div className="text-[11px] font-black uppercase tracking-wider text-muted px-1">{discName}</div>
-            {mats.map(g => {
+            {groupByLevel(mats, g => g.mat, matLevels[discName]).map(({ level, items }) => {
+              const levelKeys = items.map(g => `${g.disc}__${g.mat}`)
+              const allSel    = levelKeys.every(k => selected.has(k))
+              return (
+            <div key={level ?? 'none'} className="space-y-1">
+            <LevelHeader
+              level={level}
+              count={items.length}
+              right={
+                <button
+                  onClick={() => toggleKeys(levelKeys, !allSel)}
+                  className="text-[10px] font-bold text-primary hover:underline"
+                >
+                  {allSel ? 'Desmarcar nível' : 'Selecionar nível'}
+                </button>
+              }
+            />
+            {items.map(g => {
               const key = `${g.disc}__${g.mat}`
               const sel = selected.has(key)
               return (
@@ -791,6 +880,9 @@ function TabRevisar() {
                     <span className="text-[11px] text-muted">{g.total} total</span>
                   </div>
                 </button>
+              )
+            })}
+            </div>
               )
             })}
           </div>

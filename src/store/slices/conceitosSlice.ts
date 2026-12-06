@@ -5,11 +5,33 @@ import type { AppState } from '../types'
 import { toast } from '../toastStore'
 
 export type ConceitosSlice = Pick<AppState,
-  'conceitos' | 'addConceito' | 'updateConceito' | 'removeConceito'
+  'conceitos' | 'addConceito' | 'updateConceito' | 'removeConceito' | 'matLevels' | 'setMatLevel'
 >
 
 export const createConceitosSlice: StateCreator<AppState, [], [], ConceitosSlice> = (set, get) => ({
   conceitos: [],
+  matLevels: {},
+
+  // Define (ou remove, com null) o nível de uma matéria. O mapa inteiro é salvo
+  // numa linha por usuário em mat_levels, no mesmo padrão de bancas/disciplines.
+  setMatLevel: (disc, mat, level) => {
+    const prev = get().matLevels
+    const discLevels = { ...(prev[disc] ?? {}) }
+    if (level === null) delete discLevels[mat]
+    else discLevels[mat] = level
+    const next = { ...prev, [disc]: discLevels }
+    if (Object.keys(discLevels).length === 0) delete next[disc]
+    set({ matLevels: next })
+
+    const { userId } = get()
+    if (!userId) return
+    supabase.from('mat_levels').upsert({ user_id: userId, data: next }).then(({ error }) => {
+      if (error) {
+        set({ matLevels: prev })
+        toast.error('Erro ao salvar nível da matéria.')
+      }
+    })
+  },
 
   addConceito: (c: Conceito) => {
     set(s => ({ conceitos: [c, ...s.conceitos] }))

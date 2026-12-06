@@ -46,6 +46,9 @@ export interface Conceito {
   reviews: FlashcardReview[]
 }
 
+// Nível de estudo por matéria, por disciplina: disc → mat → nível (1, 2, 3…)
+export type MatLevels = Record<string, Record<string, number>>
+
 export interface UserConfig {
   user_id: string
   daily: number

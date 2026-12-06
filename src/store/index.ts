@@ -4,7 +4,7 @@ import { backendApi } from '@/lib/backendApi'
 import { DEFAULT_CONFIG, DEFAULT_DISC, DEFAULT_BANCAS } from './defaults'
 import { BACEN_DISC } from '@/lib/skillTreeBacen'
 import type { TNode } from '@/components/personagem/types'
-import type { CharacterData, Session, Flashcard, SessionStat, StatsReset } from '@/types'
+import type { CharacterData, Session, Flashcard, SessionStat, StatsReset, MatLevels } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
 import { createSessionsSlice }   from './slices/sessionsSlice'
 import { createFlashcardsSlice } from './slices/flashcardsSlice'
@@ -150,7 +150,7 @@ export const useStore = create<AppState>()((...a) => ({
 
     set({ userId: user.id, userEmail: user.email ?? null })
 
-    const [sr, ssR, cr, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR] = await Promise.all([
+    const [sr, ssR, cr, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR, lvlR] = await Promise.all([
       supabase.from('sessions')
         .select('*')
         .eq('user_id', user.id)
@@ -171,6 +171,7 @@ export const useStore = create<AppState>()((...a) => ({
       supabase.from('questoes').select('*').eq('user_id', user.id).order('ts', { ascending: false }).limit(2000),
       supabase.from('stats_resets').select('*').eq('user_id', user.id),
       supabase.from('question_decks').select('*').eq('user_id', user.id).limit(2000),
+      supabase.from('mat_levels').select('data').eq('user_id', user.id).maybeSingle(),
     ])
 
     let cfgData    = cfgR.data
@@ -232,6 +233,7 @@ export const useStore = create<AppState>()((...a) => ({
           id: r.id, disc: r.disc, mat: r.mat, baseline_date: r.baseline_date,
         }]),
       ),
+      matLevels:    (lvlR.data as { data: MatLevels } | null)?.data ?? {},
       disc:         mergeDisc(baseDisc, extraDisc),
       loading: false,
       loaded:  true,
