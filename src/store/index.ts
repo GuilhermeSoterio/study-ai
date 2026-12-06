@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { supabase } from '@/lib/supabase'
 import { backendApi } from '@/lib/backendApi'
 import { DEFAULT_CONFIG, DEFAULT_DISC, DEFAULT_BANCAS } from './defaults'
-import { BACEN_DISC } from '@/lib/skillTreeBacen'
+import { BACEN_DISC, BACEN_MAT_LEVELS } from '@/lib/skillTreeBacen'
 import type { TNode } from '@/components/personagem/types'
 import type { CharacterData, Session, Flashcard, SessionStat, StatsReset, MatLevels } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
@@ -53,6 +53,15 @@ async function fetchAllSessionStats(userId: string): Promise<{ data: SessionStat
   }
 
   return { data: all }
+}
+
+// Níveis padrão do código + os salvos pelo usuário (os salvos vencem).
+function mergeMatLevels(defaults: MatLevels, saved: MatLevels): MatLevels {
+  const out: MatLevels = {}
+  for (const disc of new Set([...Object.keys(defaults), ...Object.keys(saved)])) {
+    out[disc] = { ...(defaults[disc] ?? {}), ...(saved[disc] ?? {}) }
+  }
+  return out
 }
 
 function discFromTree(nodes: TNode[]): Record<string, string[]> {
@@ -233,7 +242,7 @@ export const useStore = create<AppState>()((...a) => ({
           id: r.id, disc: r.disc, mat: r.mat, baseline_date: r.baseline_date,
         }]),
       ),
-      matLevels:    (lvlR.data as { data: MatLevels } | null)?.data ?? {},
+      matLevels:    mergeMatLevels(BACEN_MAT_LEVELS, (lvlR.data as { data: MatLevels } | null)?.data ?? {}),
       disc:         mergeDisc(baseDisc, extraDisc),
       loading: false,
       loaded:  true,

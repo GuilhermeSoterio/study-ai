@@ -18,7 +18,7 @@ function groupByLevel<T>(
 ): { level: number | null; items: T[] }[] {
   const map = new Map<number | null, T[]>()
   for (const it of items) {
-    const lv = levels?.[matOf(it)] ?? null
+    const lv = levels?.[matOf(it)] || null  // 0 = sem nível
     if (!map.has(lv)) map.set(lv, [])
     map.get(lv)!.push(it)
   }
@@ -44,7 +44,7 @@ function LevelHeader({ level, count, right }: { level: number | null; count: num
 }
 
 function LevelSelect({ disc, mat }: { disc: string; mat: string }) {
-  const level       = useStore(s => s.matLevels[disc]?.[mat] ?? null)
+  const level       = useStore(s => s.matLevels[disc]?.[mat] || null)
   const setMatLevel = useStore(s => s.setMatLevel)
   return (
     <select
@@ -259,6 +259,17 @@ function TabMaterias() {
       if (!matMap.has(c.mat)) matMap.set(c.mat, [])
       matMap.get(c.mat)!.push(c)
     }
+    // Sem busca, matérias com nível definido aparecem mesmo sem conceitos ainda,
+    // para que cada nível mostre a trilha completa.
+    if (!search.trim()) {
+      for (const [d, mats] of Object.entries(matLevels)) {
+        for (const [m, lv] of Object.entries(mats)) {
+          if (!lv) continue
+          if (!map.has(d)) map.set(d, new Map())
+          if (!map.get(d)!.has(m)) map.get(d)!.set(m, [])
+        }
+      }
+    }
     // Ordena disc pela ordem do discMap
     const discOrder = Object.keys(discMap)
     return [...map.entries()].sort(([a], [b]) => {
@@ -269,7 +280,7 @@ function TabMaterias() {
       if (ib === -1) return -1
       return ia - ib
     })
-  }, [filtered, discMap])
+  }, [filtered, discMap, matLevels, search])
 
   function toggleGroup(key: string) {
     setOpenGroups(prev => {
@@ -330,6 +341,11 @@ function TabMaterias() {
                 </div>
                 {open && (
                   <div className="border-t border-border/50 p-3 space-y-2">
+                    {cards.length === 0 && (
+                      <div className="text-[12px] text-muted py-2 text-center">
+                        Nenhum conceito ainda. Crie na aba <strong>Novo</strong>.
+                      </div>
+                    )}
                     {cards.map(c => <ConceitoCard key={c.id} c={c} />)}
                   </div>
                 )}

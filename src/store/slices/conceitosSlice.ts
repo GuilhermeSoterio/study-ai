@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import type { Conceito } from '@/types'
 import type { AppState } from '../types'
 import { toast } from '../toastStore'
+import { BACEN_MAT_LEVELS } from '@/lib/skillTreeBacen'
 
 export type ConceitosSlice = Pick<AppState,
   'conceitos' | 'addConceito' | 'updateConceito' | 'removeConceito' | 'matLevels' | 'setMatLevel'
@@ -17,8 +18,11 @@ export const createConceitosSlice: StateCreator<AppState, [], [], ConceitosSlice
   setMatLevel: (disc, mat, level) => {
     const prev = get().matLevels
     const discLevels = { ...(prev[disc] ?? {}) }
-    if (level === null) delete discLevels[mat]
-    else discLevels[mat] = level
+    // Matéria com nível padrão no código precisa de 0 para "sem nível" persistir.
+    if (level === null) {
+      if (BACEN_MAT_LEVELS[disc]?.[mat]) discLevels[mat] = 0
+      else delete discLevels[mat]
+    } else discLevels[mat] = level
     const next = { ...prev, [disc]: discLevels }
     if (Object.keys(discLevels).length === 0) delete next[disc]
     set({ matLevels: next })

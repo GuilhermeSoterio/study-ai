@@ -200,6 +200,8 @@ export const SKILL_FOREST_BACEN: TNode[] = [
     id: 'eng-soft', label: 'Engenharia de Software', disc: 'Engenharia de Software', icon: '🛠️',
     children: [
       { id: 'fund-eng-soft', label: 'Fundamentos de Engenharia de Software', disc: 'Engenharia de Software', mat: 'Fundamentos de Engenharia de Software' },
+      { id: 'eng-requisitos',   label: 'Engenharia de Requisitos',                   disc: 'Engenharia de Software', mat: 'Engenharia de Requisitos' },
+      { id: 'modelos-processo', label: 'Modelos de Processo (Tradicionais e Ágeis)', disc: 'Engenharia de Software', mat: 'Modelos de Processo (Tradicionais e Ágeis)' },
       {
         id: 'arq-software', label: 'Arquitetura de Software', disc: 'Engenharia de Software', mat: 'Arquitetura de Software',
         children: [
@@ -348,6 +350,17 @@ export const SKILL_FOREST_BACEN: TNode[] = [
     ],
   },
 ]
+
+// Níveis de estudo padrão (disc -> mat -> nível), usados na tela de Conceitos.
+// O usuário pode sobrescrever cada um; o valor salvo em mat_levels tem prioridade
+// (0 = "sem nível" escolhido explicitamente).
+export const BACEN_MAT_LEVELS: Record<string, Record<string, number>> = {
+  'Engenharia de Software': {
+    'Engenharia de Requisitos': 1,
+    'Modelos de Processo (Tradicionais e Ágeis)': 1,
+    'Testes de Software': 1,
+  },
+}
 
 // Mapa disciplina -> materias derivado da arvore acima.
 // Mesclado ao `disc` no carregamento do store (src/store/index.ts), para que as

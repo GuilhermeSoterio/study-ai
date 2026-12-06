@@ -13,6 +13,8 @@ const ts = await readFile(src, 'utf8')
 const js = ts
   .replace(/^import type .*$/m, '')
   .replace(/SKILL_FOREST_BACEN: TNode\[\]/, 'SKILL_FOREST_BACEN')
+  .replace(/: Record<string, (?:string\[\]|Record<string, number>)>/g, '')
+  .replace(/\(n: TNode\)/g, '(n)')
 
 const tmp = resolve(root, 'scripts/.tree.tmp.mjs')
 await writeFile(tmp, js, 'utf8')

@@ -697,6 +697,22 @@ INSERT INTO skill_tree (data, version) VALUES ($$
         "children": []
       },
       {
+        "id": "eng-requisitos",
+        "label": "Engenharia de Requisitos",
+        "type": "subject",
+        "disc": "Engenharia de Software",
+        "mat": "Engenharia de Requisitos",
+        "children": []
+      },
+      {
+        "id": "modelos-processo",
+        "label": "Modelos de Processo (Tradicionais e Ágeis)",
+        "type": "subject",
+        "disc": "Engenharia de Software",
+        "mat": "Modelos de Processo (Tradicionais e Ágeis)",
+        "children": []
+      },
+      {
         "id": "arq-software",
         "label": "Arquitetura de Software",
         "type": "subject",
