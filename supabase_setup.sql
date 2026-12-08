@@ -231,6 +231,42 @@ AS $func$
   ORDER BY total_questions DESC;
 $func$;
 
+-- RANKING DA TEMPORADA: igual ao get_ranking, mas só conta sessões com date >= p_since.
+CREATE OR REPLACE FUNCTION get_ranking_since(p_since TEXT)
+RETURNS TABLE (
+  user_id         UUID,
+  display_name    TEXT,
+  avatar_url      TEXT,
+  total_questions BIGINT,
+  total_correct   BIGINT,
+  accuracy        NUMERIC,
+  sessions_count  BIGINT,
+  big_goal        INTEGER
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+  SELECT
+    u.user_id,
+    COALESCE(NULLIF(p.display_name, ''), 'Sem nome')   AS display_name,
+    p.avatar_url                                        AS avatar_url,
+    COALESCE(SUM(s.total),   0)::BIGINT                AS total_questions,
+    COALESCE(SUM(s.correct), 0)::BIGINT                AS total_correct,
+    CASE WHEN SUM(s.total) > 0
+      THEN ROUND(SUM(s.correct)::NUMERIC / SUM(s.total) * 100, 1)
+      ELSE 0
+    END                                                AS accuracy,
+    COUNT(s.id)::BIGINT                                AS sessions_count,
+    COALESCE(c.big_goal, 1000)                         AS big_goal
+  FROM (SELECT user_id FROM user_profiles UNION SELECT user_id FROM sessions) u
+  LEFT JOIN sessions      s ON s.user_id = u.user_id AND s.date >= p_since
+  LEFT JOIN user_profiles p ON p.user_id = u.user_id
+  LEFT JOIN user_config   c ON c.user_id = u.user_id
+  GROUP BY u.user_id, p.display_name, p.avatar_url, c.big_goal
+  ORDER BY total_questions DESC, accuracy DESC;
+$func$;
+
 -- RANK_CARDS (EloCards — alta incidência, ranqueados por frequência em provas)
 CREATE TABLE IF NOT EXISTS rank_cards (
   id             TEXT PRIMARY KEY,

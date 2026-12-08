@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
+import { CURRENT_SEASON } from '@/lib/seasons'
 
 interface RankingEntry {
   user_id:         string
@@ -27,12 +28,18 @@ export function rankFromTotal(total: number, bigGoal: number) {
 const POS_ICON  = ['🥇', '🥈', '🥉']
 const POS_COLOR = ['#d4a017', '#b0b5bc', '#c8832a']
 
+type Mode = 'season' | 'geral'
+const SEASON_START = CURRENT_SEASON.start   // 'YYYY-MM-DD' ou null
+const SEASON_START_BR = SEASON_START ? SEASON_START.split('-').reverse().slice(0, 2).join('/') : ''
+
 export function Leaderboard() {
   const userId    = useStore(s => s.userId)
   const userEmail = useStore(s => s.userEmail)
   const navigate  = useNavigate()
 
-  const [entries,     setEntries]     = useState<RankingEntry[]>([])
+  const [mode,        setMode]        = useState<Mode>(SEASON_START ? 'season' : 'geral')
+  const [geral,       setGeral]       = useState<RankingEntry[]>([])
+  const [season,      setSeason]      = useState<RankingEntry[]>([])
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -43,11 +50,16 @@ export function Leaderboard() {
   async function loadRanking() {
     setLoading(true)
     setError(null)
-    const { data, error: rpcError } = await supabase.rpc('get_ranking')
-    if (rpcError) {
+    const [g, t] = await Promise.all([
+      supabase.rpc('get_ranking'),
+      SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
+    ])
+    if (g.error) {
       setError('Função get_ranking não encontrada. Execute o SQL de migração no Supabase.')
     } else {
-      setEntries((data as RankingEntry[]) ?? [])
+      setGeral((g.data as RankingEntry[]) ?? [])
+      if (t.error) setError('Função get_ranking_since não encontrada. Execute o SQL de migração no Supabase.')
+      else setSeason((t.data as RankingEntry[]) ?? [])
     }
     setLoading(false)
   }
@@ -96,6 +108,10 @@ export function Leaderboard() {
     loadRanking()
   }
 
+  const entries = mode === 'season' ? season : geral
+  // Patente sempre pelo total geral (a meta é de longo prazo)
+  const geralTotal = new Map(geral.map(e => [e.user_id, e.total_questions]))
+
   return (
     <div className="max-w-2xl mx-auto space-y-6">
 
@@ -103,7 +119,11 @@ export function Leaderboard() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <div className="text-[22px] font-black text-text tracking-tight">Ranking</div>
-          <div className="text-[12px] text-muted mt-0.5">Competição geral entre todos os usuários</div>
+          <div className="text-[12px] text-muted mt-0.5">
+            {mode === 'season'
+              ? `${CURRENT_SEASON.label} · conta só as questões desde ${SEASON_START_BR}`
+              : 'Competição geral entre todos os usuários'}
+          </div>
         </div>
         <button
           onClick={loadRanking}
@@ -113,6 +133,23 @@ export function Leaderboard() {
           {loading ? 'Atualizando…' : 'Atualizar'}
         </button>
       </div>
+
+      {/* Módulo: temporada atual x geral */}
+      {SEASON_START && (
+        <div className="flex gap-1 bg-surface border border-border rounded-sm p-1 w-fit">
+          {([['season', `🔥 ${CURRENT_SEASON.label}`], ['geral', '🏆 Geral']] as const).map(([m, label]) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`text-[12px] font-bold px-3 py-1.5 rounded-sm transition-colors ${
+                mode === m ? 'bg-surface2 text-text' : 'text-muted hover:text-text'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Estado de erro (migração não aplicada) */}
       {error && (
@@ -139,7 +176,7 @@ export function Leaderboard() {
         <div className="space-y-2">
           {entries.map((entry, i) => {
             const isMe    = entry.user_id === userId
-            const rank    = rankFromTotal(entry.total_questions, entry.big_goal)
+            const rank    = rankFromTotal(geralTotal.get(entry.user_id) ?? entry.total_questions, entry.big_goal)
             const posColor = i < 3 ? POS_COLOR[i] : 'rgb(var(--color-dim))'
             const posLabel = i < 3 ? POS_ICON[i]  : `#${i + 1}`
 
@@ -236,7 +273,7 @@ export function Leaderboard() {
                     <div className="text-[20px] font-black text-text tabular-nums leading-none">
                       {entry.total_questions.toLocaleString('pt-BR')}
                     </div>
-                    <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">questões</div>
+                    <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">{mode === 'season' ? 'na temporada' : 'questões'}</div>
                   </div>
                   <div>
                     <div
@@ -261,7 +298,7 @@ export function Leaderboard() {
       {/* Nota de rodapé */}
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
-          Ordenado por total de questões · Patente calculada com base na meta individual de cada usuário
+          {mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente calculada com base na meta individual de cada usuário
         </div>
       )}
 
