@@ -1,11 +1,4 @@
-export interface TNode {
-  id: string
-  label: string
-  disc?: string
-  mat?: string
-  icon?: string
-  children?: TNode[]
-}
+export type { TTag, TNode } from '@/lib/types'
 
 export interface NodeStats {
   count: number

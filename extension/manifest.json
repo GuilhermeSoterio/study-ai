@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "New Age · QConcursos",
-  "version": "1.3",
+  "version": "1.4",
   "description": "Registra automaticamente suas questões do QConcursos no New Age",
   "permissions": [
     "storage"

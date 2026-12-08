@@ -73,11 +73,25 @@ function normalize(s: string) {
   return s.toLowerCase().trim().normalize('NFD').replace(/[̀-ͯ]/g, '')
 }
 
+// Raiz sem disc (agrupa várias disciplinas, ex.: Civil/Empresarial/Penal):
+// soma as sessões de qualquer disc+mat da subárvore.
+function collectSubtreeKeys(node: TNode): Set<string> {
+  const keys = new Set<string>()
+  const walk = (n: TNode) => {
+    if (n.disc && n.mat) keys.add(`${normalize(n.disc)}::${normalize(n.mat)}`)
+    n.children?.forEach(walk)
+  }
+  walk(node)
+  return keys
+}
+
 function calcStats(node: TNode, sessions: SessionStat[], subtreeMats: Set<string>): NodeStats {
   const nodeDisc = node.disc ? normalize(node.disc) : null
   const normSubtreeMats = new Set([...subtreeMats].map(normalize))
+  const keys = nodeDisc ? null : collectSubtreeKeys(node)
 
   const filtered = sessions.filter(s => {
+    if (keys) return keys.has(`${normalize(s.disc)}::${normalize(s.mat)}`)
     if (!nodeDisc || normalize(s.disc) !== nodeDisc) return false
     if (!node.mat) return true
     return normSubtreeMats.has(normalize(s.mat))

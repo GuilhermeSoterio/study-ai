@@ -55,4 +55,4 @@ Depois de recarregar, atualize (F5) as abas do QConcursos que estiverem abertas.
 
   Isso grava `public/extension.zip`, que vai junto no próximo deploy.
 - Disciplinas: `TREE_DISCS`/`DISC_ALIASES` em `content.js` precisam bater com os
-  nomes de `src/lib/skillTreeBacen.ts`.
+  nomes de `src/lib/skillTreeSefaz.ts` (árvore atual).

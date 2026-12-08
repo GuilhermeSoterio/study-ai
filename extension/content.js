@@ -9,36 +9,54 @@ function persistLogged() {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify([...logged]));
 }
 
-// ── Disciplinas da árvore de habilidades ──────────────────────────────────────
-// A árvore casa a sessão por disciplina EXATA (só acento e caixa são ignorados),
-// então "Banco de dados" do breadcrumb do QConcursos não alimenta "Bancos de
-// Dados". Este mapa traduz a taxonomia do QC para os nomes de src/lib/skillTreeBacen.ts.
-// Só é usado quando o ⚙️ da extensão não define disciplina.
+// ── Disciplinas da árvore de habilidades (SEFAZ DF — Temporada 3) ─────────────
+// A árvore casa a sessão por disciplina+matéria EXATA (só acento e caixa são
+// ignorados), então "Banco de dados" do breadcrumb do QConcursos não alimenta
+// "Bancos de Dados". Este mapa traduz a taxonomia do QC para os nomes de
+// src/lib/skillTreeSefaz.ts. Só é usado quando o ⚙️ da extensão não define disciplina.
 
 const TREE_DISCS = [
-  'Língua Portuguesa', 'Lógica', 'Estatística', 'Direito Administrativo',
-  'Microeconomia', 'Macroeconomia', 'Ciência de Dados', 'Segurança da Informação',
-  'Engenharia de Software', 'Infraestrutura em TI', 'Bancos de Dados', 'Gestão em TI',
+  'Fonética', 'Morfologia', 'Sintaxe', 'Estilística', 'Interpretação de Texto',
+  'Direito Constitucional', 'Direito Administrativo', 'Direito Civil', 'Direito Penal',
+  'Direito Empresarial', 'Bancos de Dados', 'Ciência de Dados', 'Engenharia de Software',
+  'Segurança da Informação', 'Direito Financeiro', 'Microeconomia', 'Macroeconomia',
+  'Raciocínio Lógico', 'Matemática Financeira', 'Estatística', 'Direito Tributário',
+  'Legislação Tributária do DF', 'Contabilidade Geral',
 ];
 
 const DISC_ALIASES = {
   'banco de dados': 'Bancos de Dados',
-  'portugues': 'Língua Portuguesa',
-  'lingua portuguesa': 'Língua Portuguesa',
-  'raciocinio logico': 'Lógica',
-  'raciocinio logico e matematico': 'Lógica',
-  'logica': 'Lógica',
-  'estatistica': 'Estatística',
+  'raciocinio logico e matematico': 'Raciocínio Lógico',
+  'raciocinio logico-matematico': 'Raciocínio Lógico',
+  'logica': 'Raciocínio Lógico',
   'probabilidade e estatistica': 'Estatística',
   'economia': 'Microeconomia',
-  'redes de computadores': 'Infraestrutura em TI',
-  'sistemas operacionais': 'Infraestrutura em TI',
-  'governanca de ti': 'Gestão em TI',
-  'gerencia de projetos': 'Gestão em TI',
+  'governanca de ti': 'Segurança da Informação',
   'programacao': 'Engenharia de Software',
   'arquitetura de software': 'Engenharia de Software',
-  'nocoes de informatica': 'Infraestrutura em TI',
+  'direito empresarial (comercial)': 'Direito Empresarial',
+  'direito comercial': 'Direito Empresarial',
+  'administracao financeira e orcamentaria': 'Direito Financeiro',
+  'afo': 'Direito Financeiro',
+  'financas publicas': 'Direito Financeiro',
+  'legislacao tributaria do distrito federal': 'Legislação Tributária do DF',
+  'legislacao tributaria estadual': 'Legislação Tributária do DF',
+  'legislacao tributaria distrital': 'Legislação Tributária do DF',
+  'legislacao estadual': 'Legislação Tributária do DF',
+  'legislacao do distrito federal': 'Legislação Tributária do DF',
+  'contabilidade': 'Contabilidade Geral',
 };
+
+// Português: no QC é uma disciplina só; na árvore (estrutura da T1) se divide em
+// 5. O ramo é escolhido pela matéria do breadcrumb.
+const PT_DISCS = {
+  'Fonética': ['Fonologia', 'Ortografia', 'Acentuação'],
+  'Morfologia': ['Estrutura das Palavras', 'Classes Morfológicas', 'Substantivo', 'Adjetivo', 'Verbo', 'Tempos e Modos Verbais', 'Artigo', 'Pronome', 'Colocação Pronominal', 'Advérbio', 'Preposição', 'Conjunção', 'Numeral', 'Interjeição'],
+  'Sintaxe': ['Termos da Oração', 'Coordenação', 'Subordinação', 'Período Composto', 'Concordância Verbal', 'Concordância Nominal', 'Regência Verbal', 'Regência Nominal', 'Crase', 'Pontuação'],
+  'Estilística': ['Semântica', 'Sinônimos', 'Significação das Palavras', 'Figuras de Linguagem', 'Conectivos', 'Troca de Conectivos', 'Conectores de Coesão', 'Mecanismos de Coesão', 'Referenciação e Substituição'],
+  'Interpretação de Texto': ['Interpretação de Texto', 'Tipologia Textual', 'Gêneros Textuais', 'Reescrita de Gêneros', 'Coesão e Coerência', 'Reescrita e Equivalência', 'Substituição e Reorganização', 'Redação Oficial', 'Manual de Redação da Presidência'],
+};
+const PT_ALIASES = ['portugues', 'lingua portuguesa'];
 
 function normDisc(s) {
   return (s || '').toLowerCase().trim().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -50,6 +68,37 @@ function canonDisc(disc) {
   const exact = TREE_DISCS.find(d => normDisc(d) === key);
   if (exact) return exact;
   return DISC_ALIASES[key] || disc;
+}
+
+// Português → ramo pela matéria: igual, ou a matéria do QC contém o nome da
+// árvore (ex.: "Acentuação Gráfica: Proparoxítonas…" → Acentuação). Fica com a
+// correspondência mais longa para não confundir "Verbo" com "Regência Verbal".
+function canonPortugues(mat) {
+  const m = normDisc(mat);
+  let best = null;
+  for (const [disc, mats] of Object.entries(PT_DISCS)) {
+    for (const tm of mats) {
+      const t = normDisc(tm);
+      if (m === t) return { disc, mat: tm };
+      if (m.includes(t) && (!best || t.length > normDisc(best.mat).length)) best = { disc, mat: tm };
+    }
+  }
+  if (best) return best;
+  // Matéria genérica do QC ("Regência") → primeiro nó que começa com ela.
+  for (const [disc, mats] of Object.entries(PT_DISCS)) {
+    const tm = mats.find(x => m.length >= 4 && normDisc(x).startsWith(m));
+    if (tm) return { disc, mat: tm };
+  }
+  return null;
+}
+
+// Disciplina + matéria canônicas para a árvore.
+function canonDiscMat(disc, mat) {
+  if (PT_ALIASES.includes(normDisc(disc))) {
+    const pt = canonPortugues(mat);
+    if (pt) return pt;
+  }
+  return { disc: canonDisc(disc), mat };
 }
 
 function isOffTree(disc) {
@@ -413,7 +462,8 @@ function parseQuestionBlock(block, selectedLetter, isCorrect) {
   const questionText = extractQuestionText(block);
   const correctAnswer = extractCorrectAnswer(block, selectedLetter, isCorrect);
 
-  return { questionId, disc, mat, banca, questionText, correctAnswer };
+  const canon = canonDiscMat(disc, mat);
+  return { questionId, disc: canon.disc, mat: canon.mat, banca, questionText, correctAnswer };
 }
 
 // ── Modal "Por que você errou?" ────────────────────────────────────────────────

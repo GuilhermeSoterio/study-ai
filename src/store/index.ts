@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { backendApi } from '@/lib/backendApi'
 import { DEFAULT_CONFIG, DEFAULT_DISC, DEFAULT_BANCAS } from './defaults'
 import { BACEN_DISC, BACEN_MAT_LEVELS } from '@/lib/skillTreeBacen'
+import { SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import type { TNode } from '@/components/personagem/types'
 import type { CharacterData, Session, Flashcard, SessionStat, StatsReset, MatLevels } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
@@ -216,7 +217,9 @@ export const useStore = create<AppState>()((...a) => ({
 
     // BACEN vive no código (src/lib/skillTreeBacen.ts) e é sempre mesclado, para
     // que suas matérias apareçam nos seletores mesmo com o backend offline.
-    const baseDisc = hasTree ? mergeDisc(treeDisc, BACEN_DISC) : BACEN_DISC
+    // SEFAZ DF (foco atual) idem, e entra primeiro.
+    const codeDisc = mergeDisc(structuredClone(SEFAZ_DISC), BACEN_DISC)
+    const baseDisc = hasTree ? mergeDisc(treeDisc, codeDisc) : codeDisc
     const extraDisc = hasTree
       ? (discData ?? DEFAULT_DISC)
       : (discData && Object.keys(discData).length > 0)

@@ -11,7 +11,8 @@ export interface Season {
 
 export const SEASONS: Season[] = [
   { id: 1, label: 'Temporada 1', start: null         },
-  { id: 2, label: 'Temporada 2', start: '2026-11-24' },
+  { id: 2, label: 'Temporada 2', start: '2026-11-24' },   // BACEN
+  { id: 3, label: 'Temporada 3', start: '2026-12-07' },   // SEFAZ DF
 ]
 
 export const CURRENT_SEASON = SEASONS[SEASONS.length - 1]

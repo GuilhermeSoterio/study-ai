@@ -1,6 +1,13 @@
 import { useRef, useEffect, useState } from 'react'
 import type { TNode, NodeStats } from '@/lib/types'
 import { W, H } from './utils'
+import type { TTag } from '@/lib/types'
+
+export const TAG_STYLE: Record<TTag['kind'], { short: string; label: string; cls: string }> = {
+  comum:     { short: 'C', label: 'Comum',     cls: 'bg-success/15 text-success border-success/40' },
+  exclusivo: { short: 'E', label: 'Exclusivo', cls: 'bg-warning/15 text-warning border-warning/40' },
+  parcial:   { short: 'P', label: 'Parcial',   cls: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/40' },
+}
 
 interface NodeCardProps {
   node: TNode
@@ -96,6 +103,14 @@ export function NodeCard({ node, stats, locked, rootIcon, hovered, onHover }: No
             `}>
               {node.label}
             </span>
+            {node.tag && (
+              <span
+                title={`${TAG_STYLE[node.tag.kind].label}: ${node.tag.text}`}
+                className={`text-[9px] font-black leading-none px-1 py-0.5 rounded border shrink-0 ${TAG_STYLE[node.tag.kind].cls}`}
+              >
+                {TAG_STYLE[node.tag.kind].short}
+              </span>
+            )}
           </div>
 
           {/* row 2: contador de questões + accuracy */}

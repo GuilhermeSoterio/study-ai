@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { FamilyTree } from './FamilyTree'
 import { SKILL_FOREST_BACEN, BACEN_DISC } from '@/lib/skillTreeBacen'
+import { SKILL_FOREST_SEFAZ, SEFAZ_DISC } from '@/lib/skillTreeSefaz'
+import { SKILL_FOREST } from '@/lib/skillTreeData'
 import type { TNode } from './types'
 import type { CharacterData, SessionStat } from '@/types'
 
@@ -128,20 +130,31 @@ function Achievements({ achievements }: { achievements: CharacterData['achieveme
 
 // ── Concursos ─────────────────────────────────────────────────────────────────
 
-type Concurso = 'sedes' | 'bacen'
+type Concurso = 'sefaz' | 'sedes' | 'bacen'
 
 const CONCURSOS: { id: Concurso; label: string }[] = [
-  { id: 'sedes', label: '🏛️ SEDES' },
+  { id: 'sefaz', label: '🧾 SEFAZ DF' },
   { id: 'bacen', label: '🏦 BACEN' },
+  { id: 'sedes', label: '🏛️ SEDES' },
 ]
 
-const LS_KEY = 'studybi:personagem:concurso'
+// v2: SEFAZ DF virou o padrão (Temporada 3); ignora a escolha antiga salva.
+const LS_KEY = 'studybi:personagem:concurso:v2'
 
 // O `disc` é um catálogo único e já traz as duas árvores mescladas, então a aba
 // SEDES precisa descontar o que pertence ao BACEN para não duplicar matérias.
-const BACEN_KEYS = new Set(
-  Object.entries(BACEN_DISC).flatMap(([d, mats]) => mats.map(m => `${d}::${m}`)),
-)
+// SEFAZ reaproveita o Português da SEDES: só descontamos o que não é da SEDES.
+const keysOf = (disc: Record<string, string[]>) =>
+  Object.entries(disc).flatMap(([d, mats]) => mats.map(m => `${d}::${m}`))
+const SEDES_KEYS = new Set<string>()
+{
+  const walk = (n: TNode) => { if (n.disc && n.mat) SEDES_KEYS.add(`${n.disc}::${n.mat}`); n.children?.forEach(walk) }
+  SKILL_FOREST.forEach(walk)
+}
+const BACEN_KEYS = new Set([
+  ...keysOf(BACEN_DISC),
+  ...keysOf(SEFAZ_DISC).filter(k => !SEDES_KEYS.has(k)),
+])
 
 function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> {
   const out: Record<string, string[]> = {}
@@ -154,7 +167,7 @@ function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> 
 
 function loadConcurso(): Concurso {
   const saved = localStorage.getItem(LS_KEY)
-  return saved === 'bacen' || saved === 'sedes' ? saved : 'sedes'
+  return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' ? saved : 'sefaz'
 }
 
 // ── Skill Tree V2 ─────────────────────────────────────────────────────────────
@@ -215,7 +228,9 @@ export function PersonagemV2() {
   const [concurso, setConcurso] = useState<Concurso>(loadConcurso)
 
   const roots = useMemo(
-    () => (concurso === 'bacen' ? SKILL_FOREST_BACEN : discToForest(withoutBacen(disc))),
+    () => (concurso === 'sefaz' ? SKILL_FOREST_SEFAZ
+         : concurso === 'bacen' ? SKILL_FOREST_BACEN
+         : discToForest(withoutBacen(disc))),
     [concurso, disc],
   )
 

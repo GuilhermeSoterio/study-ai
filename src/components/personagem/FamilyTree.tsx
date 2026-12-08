@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { SessionStat } from '@/types'
-import { NodeCard } from './NodeCard'
+import { NodeCard, TAG_STYLE } from './NodeCard'
 import { W, H, GAP_X, PAD, subtreeH, placeNode, collectEdges, treeDepth, edgePath, buildStatsMap } from './utils'
 import type { TNode, Pos } from './types'
 
@@ -63,6 +63,11 @@ export function FamilyTree({ root, sessions }: { root: TNode; sessions: SessionS
         <div className="flex items-center gap-2">
           <span className="text-base">{rootIcon}</span>
           <span className="text-[13px] font-bold text-text">{root.label}</span>
+          {root.tag && (
+            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border whitespace-nowrap ${TAG_STYLE[root.tag.kind].cls}`}>
+              {TAG_STYLE[root.tag.kind].label} · {root.tag.text}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <span className="text-[11px] text-muted">
