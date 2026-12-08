@@ -614,13 +614,14 @@ function detectResult(text) {
   // Erro tem prioridade. Cobre dois formatos do QConcursos:
   //  • múltipla escolha: "Você errou! Resposta: B"
   //  • certo/errado (ex. Quadrix): "Incorreta. Gabarito oficial da banca: Certo"
+  //  • elite.qconcursos.com: "Incorreto. Gabarito oficial da banca: B" (masculino)
   // O gatilho de certo/errado é ancorado na frase "(in)correta ... gabarito
   // oficial" — usar só a palavra "incorreta" dava falso erro, pois ela também
   // aparece em comentários ("a alternativa X está incorreta") de múltipla escolha.
   if (/você\s+errou/i.test(t))                                return { isCorrect: false, isWrong: true };
-  if (/incorreta[.\s]*gabarito\s+oficial/i.test(t))           return { isCorrect: false, isWrong: true };
+  if (/incorret[ao][.\s]*gabarito\s+oficial/i.test(t))       return { isCorrect: false, isWrong: true };
   if (/você\s+acertou/i.test(t))                              return { isCorrect: true,  isWrong: false };
-  if (/(?:^|[^n])correta[.\s]*gabarito\s+oficial/i.test(t))   return { isCorrect: true,  isWrong: false };
+  if (/(?:^|[^n])corret[ao][.\s]*gabarito\s+oficial/i.test(t)) return { isCorrect: true, isWrong: false };
   return { isCorrect: false, isWrong: false };
 }
 
@@ -698,7 +699,7 @@ const observer = new MutationObserver(mutations => {
     for (const node of mutation.addedNodes) {
       if (node.nodeType !== 1) continue;
       const text = node.innerText || node.textContent || '';
-      if (!/você\s+(errou|acertou)/i.test(text)) continue;
+      if (!/você\s+(errou|acertou)|corret[ao][.\s]*gabarito\s+oficial/i.test(text)) continue;
 
       // Sobe para o bloco e decide o veredito pelo texto DO PRÓPRIO bloco,
       // nunca pelo nó disparador (que pode ser de outra questão).
