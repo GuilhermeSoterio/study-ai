@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
+import type { SessionStat } from '@/types'
 
 // ── Medal tiers ───────────────────────────────────────────────────────────────
 
@@ -48,41 +49,47 @@ export interface MatMedal {
   medal: MedalDef
 }
 
+/** Medalha mais alta de cada matéria (função pura — usada também no resumo diário). */
+export function computeMedals(
+  sessionStats: SessionStat[],
+  statsResets: Record<string, { baseline_date: string }>,
+  ignoreBaselines = false,
+): MatMedal[] {
+  const map = new Map<string, { disc: string; total: number; correct: number }>()
+  for (const s of sessionStats) {
+    // Marco Zero: ignora sessões anteriores ao início do ciclo da matéria.
+    if (!ignoreBaselines) {
+      const base = statsResets[s.mat]?.baseline_date
+      if (base && s.date < base) continue
+    }
+    const cur = map.get(s.mat) ?? { disc: s.disc, total: 0, correct: 0 }
+    map.set(s.mat, { disc: cur.disc, total: cur.total + s.total, correct: cur.correct + s.correct })
+  }
+
+  const results: MatMedal[] = []
+  for (const [mat, v] of map) {
+    const taxa = v.total > 0 ? Math.round((v.correct / v.total) * 100) : 0
+    // highest tier earned
+    let best: MedalDef | null = null
+    for (let i = MEDAL_DEFS.length - 1; i >= 0; i--) {
+      const m = MEDAL_DEFS[i]
+      if (taxa >= m.minTaxa && v.total >= m.minQ) { best = m; break }
+    }
+    if (best) results.push({ mat, disc: v.disc, taxa, total: v.total, medal: best })
+  }
+
+  return results.sort((a, b) => {
+    const ai = MEDAL_DEFS.indexOf(a.medal)
+    const bi = MEDAL_DEFS.indexOf(b.medal)
+    return bi !== ai ? bi - ai : b.taxa - a.taxa
+  })
+}
+
 export function useMedals(opts?: { ignoreBaselines?: boolean }): MatMedal[] {
   const sessionStats = useScopedSessionStats()
   const statsResets  = useStore(s => s.statsResets)
   const ignore       = opts?.ignoreBaselines ?? false
-
-  return useMemo(() => {
-    const map = new Map<string, { disc: string; total: number; correct: number }>()
-    for (const s of sessionStats) {
-      // Marco Zero: ignora sessões anteriores ao início do ciclo da matéria.
-      if (!ignore) {
-        const base = statsResets[s.mat]?.baseline_date
-        if (base && s.date < base) continue
-      }
-      const cur = map.get(s.mat) ?? { disc: s.disc, total: 0, correct: 0 }
-      map.set(s.mat, { disc: cur.disc, total: cur.total + s.total, correct: cur.correct + s.correct })
-    }
-
-    const results: MatMedal[] = []
-    for (const [mat, v] of map) {
-      const taxa = v.total > 0 ? Math.round((v.correct / v.total) * 100) : 0
-      // highest tier earned
-      let best: MedalDef | null = null
-      for (let i = MEDAL_DEFS.length - 1; i >= 0; i--) {
-        const m = MEDAL_DEFS[i]
-        if (taxa >= m.minTaxa && v.total >= m.minQ) { best = m; break }
-      }
-      if (best) results.push({ mat, disc: v.disc, taxa, total: v.total, medal: best })
-    }
-
-    return results.sort((a, b) => {
-      const ai = MEDAL_DEFS.indexOf(a.medal)
-      const bi = MEDAL_DEFS.indexOf(b.medal)
-      return bi !== ai ? bi - ai : b.taxa - a.taxa
-    })
-  }, [sessionStats, statsResets, ignore])
+  return useMemo(() => computeMedals(sessionStats, statsResets, ignore), [sessionStats, statsResets, ignore])
 }
 
 // ── useEliteDays ──────────────────────────────────────────────────────────────
@@ -96,25 +103,28 @@ export interface EliteDay {
 export const ELITE_TAXA = 80
 export const ELITE_MIN_Q = 10
 
+export function computeEliteDays(
+  sessionStats: SessionStat[], minTaxa = ELITE_TAXA, minQ = ELITE_MIN_Q,
+): EliteDay[] {
+  const map = new Map<string, { total: number; correct: number }>()
+  for (const s of sessionStats) {
+    const cur = map.get(s.date) ?? { total: 0, correct: 0 }
+    map.set(s.date, { total: cur.total + s.total, correct: cur.correct + s.correct })
+  }
+
+  return [...map.entries()]
+    .map(([date, v]) => ({
+      date,
+      total: v.total,
+      taxa:  v.total > 0 ? Math.round((v.correct / v.total) * 100) : 0,
+    }))
+    .filter(d => d.total >= minQ && d.taxa >= minTaxa)
+    .sort((a, b) => a.date.localeCompare(b.date))
+}
+
 export function useEliteDays(minTaxa = ELITE_TAXA, minQ = ELITE_MIN_Q): EliteDay[] {
   const sessionStats = useScopedSessionStats()
-
-  return useMemo(() => {
-    const map = new Map<string, { total: number; correct: number }>()
-    for (const s of sessionStats) {
-      const cur = map.get(s.date) ?? { total: 0, correct: 0 }
-      map.set(s.date, { total: cur.total + s.total, correct: cur.correct + s.correct })
-    }
-
-    return [...map.entries()]
-      .map(([date, v]) => ({
-        date,
-        total: v.total,
-        taxa:  v.total > 0 ? Math.round((v.correct / v.total) * 100) : 0,
-      }))
-      .filter(d => d.total >= minQ && d.taxa >= minTaxa)
-      .sort((a, b) => a.date.localeCompare(b.date))
-  }, [sessionStats, minTaxa, minQ])
+  return useMemo(() => computeEliteDays(sessionStats, minTaxa, minQ), [sessionStats, minTaxa, minQ])
 }
 
 export function calcEliteStreak(days: EliteDay[]): number {

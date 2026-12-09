@@ -41,6 +41,13 @@ const RANK_SUBS: Record<string, string> = {
   GENERAL:  'Meta conquistada. A missão está cumprida, General.',
 }
 
+export function rankIndexFor(goalPct: number): number {
+  for (let i = RANKS.length - 1; i >= 0; i--) {
+    if (goalPct >= RANKS[i].min) return i
+  }
+  return 0
+}
+
 function calcSubLevel(pct: number): { subLevel: 'N1' | 'N2' | 'N3'; subLabel: string } {
   if (pct >= 90) return { subLevel: 'N3', subLabel: 'Elite'    }
   if (pct >= 50) return { subLevel: 'N2', subLabel: 'Veterano' }
@@ -60,10 +67,7 @@ export function useRank(): RankInfo {
 
     const totalReviews = flashcards.reduce((sum, c) => sum + (c.reviews?.length ?? 0), 0)
 
-    let rankIdx = 0
-    for (let i = RANKS.length - 1; i >= 0; i--) {
-      if (goalPct >= RANKS[i].min) { rankIdx = i; break }
-    }
+    const rankIdx = rankIndexFor(goalPct)
 
     const current = RANKS[rankIdx]
     const next    = RANKS[rankIdx + 1] ?? null

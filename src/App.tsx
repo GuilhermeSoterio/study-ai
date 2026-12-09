@@ -9,6 +9,7 @@ import { TopMatsSidebar }  from '@/components/layout/TopMatsSidebar'
 import { ErrorBoundary }   from '@/components/ui/ErrorBoundary'
 import { Toasts }          from '@/components/ui/Toast'
 import { LoadingScreen }   from '@/components/ui/LoadingScreen'
+import { DailyRecapModal } from '@/components/dashboard/DailyRecapModal'
 
 export default function App() {
   const userId  = useStore(s => s.userId)
@@ -41,6 +42,7 @@ export default function App() {
         </aside>
       </div>
       <Toasts />
+      <DailyRecapModal />
     </div>
   )
 }

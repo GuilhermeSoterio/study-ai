@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { useEliteDays } from './useMedals'
+import { computeEliteDays } from './useMedals'
 import { localDate } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
+import type { SessionStat } from '@/types'
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -156,7 +157,8 @@ export const SESSOES_TIERS: VolumeTier[] = [
 
 // ── Streak helper ─────────────────────────────────────────────────────────────
 
-function computeStreak(dates: Set<string>): { current: number; best: number } {
+// asOf: dia de referência da sequência atual (padrão: hoje)
+function computeStreak(dates: Set<string>, asOf: Date = new Date()): { current: number; best: number } {
   const sorted = [...dates].sort()
   if (sorted.length === 0) return { current: 0, best: 0 }
 
@@ -171,7 +173,7 @@ function computeStreak(dates: Set<string>): { current: number; best: number } {
   }
 
   let current = 0
-  const d = new Date()
+  const d = new Date(asOf)
   while (dates.has(localDate(d))) {
     current++
     d.setDate(d.getDate() - 1)
@@ -182,59 +184,62 @@ function computeStreak(dates: Set<string>): { current: number; best: number } {
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
+/** Calcula as conquistas a partir das sessões (função pura — usada também no resumo diário). */
+export function computeAchievements(
+  sessionStats: SessionStat[], asOf: Date = new Date(),
+): { achievements: Achievement[]; stats: ComputedStats } {
+  let totalQ = 0, totalCorrect = 0
+  const dates  = new Set<string>()
+  const mats   = new Set<string>()
+  const discs  = new Set<string>()
+  const dayMap = new Map<string, number>()
+
+  for (const s of sessionStats) {
+    totalQ       += s.total
+    totalCorrect += s.correct
+    dates.add(s.date)
+    mats.add(s.mat)
+    discs.add(s.disc)
+    dayMap.set(s.date, (dayMap.get(s.date) ?? 0) + s.total)
+  }
+
+  const { current: currentStreak, best: bestStreak } = computeStreak(dates, asOf)
+
+  const computed: ComputedStats = {
+    totalQ,
+    totalCorrect,
+    totalSessions: sessionStats.length,
+    overallTaxa:   totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0,
+    currentStreak,
+    bestStreak,
+    uniqueMats:    mats.size,
+    uniqueDiscs:   discs.size,
+    bestDayQ:      dayMap.size > 0 ? Math.max(...dayMap.values()) : 0,
+    eliteDays:     computeEliteDays(sessionStats).length,
+  }
+
+  const achievements: Achievement[] = CATALOG.map(def => {
+    const raw      = def.getValue(computed)
+    const current  = Math.min(raw, def.target)
+    const unlocked = raw >= def.target
+    return {
+      id:       def.id,
+      category: def.category,
+      icon:     def.icon,
+      label:    def.label,
+      desc:     def.desc,
+      rarity:   def.rarity,
+      unlocked,
+      progress: { current, target: def.target },
+    }
+  })
+
+  return { achievements, stats: computed }
+}
+
 export function useAchievements(): { achievements: Achievement[]; stats: ComputedStats } {
   const sessionStats = useScopedSessionStats()
-  const eliteDaysList = useEliteDays()
-
-  return useMemo(() => {
-    let totalQ = 0, totalCorrect = 0
-    const dates  = new Set<string>()
-    const mats   = new Set<string>()
-    const discs  = new Set<string>()
-    const dayMap = new Map<string, number>()
-
-    for (const s of sessionStats) {
-      totalQ       += s.total
-      totalCorrect += s.correct
-      dates.add(s.date)
-      mats.add(s.mat)
-      discs.add(s.disc)
-      dayMap.set(s.date, (dayMap.get(s.date) ?? 0) + s.total)
-    }
-
-    const { current: currentStreak, best: bestStreak } = computeStreak(dates)
-
-    const computed: ComputedStats = {
-      totalQ,
-      totalCorrect,
-      totalSessions: sessionStats.length,
-      overallTaxa:   totalQ > 0 ? Math.round((totalCorrect / totalQ) * 100) : 0,
-      currentStreak,
-      bestStreak,
-      uniqueMats:    mats.size,
-      uniqueDiscs:   discs.size,
-      bestDayQ:      dayMap.size > 0 ? Math.max(...dayMap.values()) : 0,
-      eliteDays:     eliteDaysList.length,
-    }
-
-    const achievements: Achievement[] = CATALOG.map(def => {
-      const raw      = def.getValue(computed)
-      const current  = Math.min(raw, def.target)
-      const unlocked = raw >= def.target
-      return {
-        id:       def.id,
-        category: def.category,
-        icon:     def.icon,
-        label:    def.label,
-        desc:     def.desc,
-        rarity:   def.rarity,
-        unlocked,
-        progress: { current, target: def.target },
-      }
-    })
-
-    return { achievements, stats: computed }
-  }, [sessionStats, eliteDaysList])
+  return useMemo(() => computeAchievements(sessionStats), [sessionStats])
 }
 
 // ── Per-discipline achievements ────────────────────────────────────────────────
