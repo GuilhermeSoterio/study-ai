@@ -6,6 +6,8 @@ import { RANKS } from '@/hooks/useRank'
 import { CURRENT_SEASON } from '@/lib/seasons'
 import { currentStreakFrom } from '@/lib/utils'
 import { getDiscIcon } from '@/lib/discIcon'
+import { evaluateAchievements, streaksFromDates, ACHIEVEMENT_TOTAL } from '@/hooks/useAchievements'
+import { computeWeeklyTitles, weekBounds, weekEnd, type TitleWinner, type TitleDef, type WeeklyRow } from '@/lib/weeklyTitles'
 
 interface RankingEntry {
   user_id:         string
@@ -29,6 +31,39 @@ export function rankFromTotal(total: number, bigGoal: number) {
 interface ExtrasRow {
   user_id:    string
   study_days: string[] | null
+}
+
+interface AchRow {
+  user_id:       string
+  total_q:       number
+  total_correct: number
+  sessions:      number
+  uniq_mats:     number
+  uniq_discs:    number
+  best_day_q:    number
+  elite_days:    number
+  study_days:    string[] | null
+}
+
+// Conquistas desbloqueadas por usuário, com as mesmas regras da galeria do dashboard
+function countAchievements(rows: AchRow[]): Map<string, number> {
+  return new Map(rows.map(r => {
+    const totalQ = Number(r.total_q), correct = Number(r.total_correct)
+    const { current, best } = streaksFromDates(r.study_days ?? [])
+    const n = evaluateAchievements({
+      totalQ,
+      totalCorrect:  correct,
+      totalSessions: Number(r.sessions),
+      overallTaxa:   totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0,
+      currentStreak: current,
+      bestStreak:    best,
+      uniqueMats:    Number(r.uniq_mats),
+      uniqueDiscs:   Number(r.uniq_discs),
+      bestDayQ:      Number(r.best_day_q ?? 0),
+      eliteDays:     Number(r.elite_days ?? 0),
+    }).filter(a => a.unlocked).length
+    return [r.user_id, n]
+  }))
 }
 
 interface DiscRow {
@@ -113,6 +148,94 @@ function StreakFlame({ streak }: { streak: number }) {
   )
 }
 
+// ── Títulos da semana ─────────────────────────────────────────────────────────
+
+const fmtDM = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+
+function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
+  last:    { monday: string; winners: TitleWinner[] }
+  current: { monday: string; winners: TitleWinner[] }
+  people:  Map<string, { name: string; avatar: string | null }>
+  myId:    string | null
+  onOpen:  (uid: string) => void
+}) {
+  const [tab, setTab] = useState<'last' | 'current'>('last')
+  const data = tab === 'last' ? last : current
+  const anyWinner = data.winners.some(w => w.userIds.length > 0)
+
+  return (
+    <div className="bg-surface border border-border rounded-sm p-4 space-y-3">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <div className="text-[13px] font-black text-text">🏅 Títulos da semana</div>
+          <div className="text-[11px] text-muted">
+            {tab === 'last'
+              ? `Conquistados de ${fmtDM(data.monday)} a ${fmtDM(weekEnd(data.monday))}`
+              : `Em disputa desde ${fmtDM(data.monday)} · entregues no domingo à noite`}
+          </div>
+        </div>
+        <div className="flex gap-1 bg-surface2 border border-border rounded-sm p-0.5">
+          {([['last', 'Semana passada'], ['current', 'Esta semana']] as const).map(([k, l]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              className={`text-[11px] font-bold px-2.5 py-1 rounded-sm transition-colors ${tab === k ? 'bg-surface text-text shadow-sm' : 'text-muted hover:text-text'}`}
+            >
+              {l}{k === 'current' && <span className="ml-1 inline-block w-1.5 h-1.5 rounded-full bg-success align-middle animate-pulse" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+        {data.winners.map(w => {
+          const holders = w.userIds.map(id => ({ id, ...(people.get(id) ?? { name: '—', avatar: null }) }))
+          const empty = holders.length === 0
+          return (
+            <div
+              key={w.def.id}
+              className="rounded-sm px-3 py-2.5 flex items-center gap-3 min-w-0"
+              style={{ background: empty ? 'transparent' : w.def.bg, border: `1px ${empty ? 'dashed' : 'solid'} ${empty ? 'rgb(var(--color-border))' : w.def.color + '55'}` }}
+              title={w.def.desc}
+            >
+              <span className={`text-[24px] leading-none shrink-0 ${empty ? 'opacity-40 grayscale' : ''}`}>{w.def.icon}</span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-black leading-snug" style={{ color: empty ? 'rgb(var(--color-muted))' : w.def.color }}>
+                  {w.def.label}
+                </div>
+                {empty ? (
+                  <div className="text-[11px] text-dim leading-snug">{tab === 'last' ? 'Ninguém conquistou' : 'Ninguém ainda'} · {w.def.desc.toLowerCase()}</div>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                      {holders.map(h => (
+                        <button
+                          key={h.id}
+                          onClick={() => onOpen(h.id)}
+                          className="inline-flex items-center gap-1 text-[12px] font-bold text-text hover:underline min-w-0"
+                        >
+                          {h.avatar
+                            ? <img src={h.avatar} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" />
+                            : <span className="w-5 h-5 rounded-full bg-surface3 shrink-0" />}
+                          <span className="truncate">{h.name}{h.id === myId ? ' (você)' : ''}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="text-[11px] text-muted leading-snug">{w.def.unit(w.value)}</div>
+                  </>
+                )}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {!anyWinner && tab === 'last' && (
+        <div className="text-[11px] text-dim">Os títulos aparecem quando alguém atinge o mínimo de cada critério.</div>
+      )}
+    </div>
+  )
+}
+
 const POS_ICON  = ['🥇', '🥈', '🥉']
 const POS_COLOR = ['#d4a017', '#b0b5bc', '#c8832a']
 
@@ -132,6 +255,9 @@ export function Leaderboard() {
   const [discGeral,   setDiscGeral]   = useState<DiscIndex>(EMPTY_INDEX)
   const [discSeason,  setDiscSeason]  = useState<DiscIndex>(EMPTY_INDEX)
   const [discFilter,  setDiscFilter]  = useState<string | null>(null)   // chave da disciplina
+  const [weeklyRows,  setWeeklyRows]  = useState<WeeklyRow[] | null>(null)
+  const [achGeral,    setAchGeral]    = useState<Map<string, number> | null>(null)
+  const [achSeason,   setAchSeason]   = useState<Map<string, number> | null>(null)
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -142,13 +268,20 @@ export function Leaderboard() {
   async function loadRanking() {
     setLoading(true)
     setError(null)
-    const [g, t, x, dg, ds] = await Promise.all([
+    const wb = weekBounds()
+    const [g, t, x, dg, ds, wk, ag, as] = await Promise.all([
       supabase.rpc('get_ranking'),
       SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
       supabase.rpc('get_ranking_extras', { p_since: null }),
       supabase.rpc('get_ranking_disc', { p_since: null }),
       SEASON_START ? supabase.rpc('get_ranking_disc', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
+      supabase.rpc('get_weekly_stats', { p_start: wb.before }),
+      supabase.rpc('get_ranking_achievements', { p_since: null }),
+      SEASON_START ? supabase.rpc('get_ranking_achievements', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
     ])
+    setAchGeral(ag.error ? null : countAchievements((ag.data ?? []) as AchRow[]))
+    setAchSeason(as.error ? null : countAchievements((as.data ?? []) as AchRow[]))
+    setWeeklyRows(wk.error ? null : (wk.data ?? []) as WeeklyRow[])
     // Sem as funções ainda (SQL não aplicado): o ranking funciona, só sem os extras
     const rowsX = (x.error ? [] : (x.data ?? [])) as ExtrasRow[]
     setStudyDays(x.error ? null : new Map(rowsX.map(r => [r.user_id, r.study_days ?? []])))
@@ -220,6 +353,7 @@ export function Leaderboard() {
   const discLabel = activeKey ? discIdx.label.get(activeKey)! : ''
 
   // Números de cada usuário no recorte atual (todas as disciplinas ou uma só)
+  const achMap = mode === 'season' && SEASON_START ? achSeason : achGeral
   const view = (e: RankingEntry) => {
     const um = discIdx.byUser.get(e.user_id)
     if (activeKey) {
@@ -240,6 +374,15 @@ export function Leaderboard() {
     return b ? { label: discIdx.label.get(b.key) ?? b.key, questions: b.questions } : null
   }
 
+  // Títulos da semana: os da semana passada ficam como selo no ranking
+  const wb = weekBounds()
+  const daysMap = studyDays ?? new Map<string, string[]>()
+  const titlesLast    = weeklyRows ? computeWeeklyTitles(wb.last, weekEnd(wb.last), weeklyRows, daysMap) : []
+  const titlesCurrent = weeklyRows ? computeWeeklyTitles(wb.current, wb.today, weeklyRows, daysMap) : []
+  const titlesOf = new Map<string, TitleDef[]>()
+  for (const w of titlesLast) for (const uid of w.userIds) titlesOf.set(uid, [...(titlesOf.get(uid) ?? []), w.def])
+  const people = new Map(geral.map(e => [e.user_id, { name: e.display_name, avatar: e.avatar_url }]))
+
   // Ordem: questões → conceitos → dias estudados → sequência (sem taxa de acerto)
   const entries = [...(mode === 'season' ? season : geral)]
     .filter(e => !activeKey || view(e).questions > 0 || view(e).conceitos > 0)
@@ -247,6 +390,8 @@ export function Leaderboard() {
       const va = view(a), vb = view(b)
       if (vb.questions !== va.questions) return vb.questions - va.questions
       if (vb.conceitos !== va.conceitos) return vb.conceitos - va.conceitos
+      const na = achMap?.get(a.user_id) ?? 0, nb = achMap?.get(b.user_id) ?? 0
+      if (!activeKey && nb !== na) return nb - na
       const ca = consistency(a.user_id), cb = consistency(b.user_id)
       return cb.days - ca.days || cb.streak - ca.streak
     })
@@ -292,6 +437,17 @@ export function Leaderboard() {
             </button>
           ))}
         </div>
+      )}
+
+      {/* Títulos da semana */}
+      {weeklyRows && !loading && (
+        <WeeklyTitlesCard
+          last={{ monday: wb.last, winners: titlesLast }}
+          current={{ monday: wb.current, winners: titlesCurrent }}
+          people={people}
+          myId={userId}
+          onOpen={uid => navigate(`/perfil/${uid}`)}
+        />
       )}
 
       {/* Filtro por disciplina */}
@@ -435,12 +591,23 @@ export function Leaderboard() {
                     {rank.insig} {rank.name}
                     <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta</span>
                   </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  {(titlesOf.get(entry.user_id) ?? []).map(t => (
+                    <span
+                      key={t.id}
+                      className="title-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
+                      style={{ background: t.bg, color: t.color, border: `1px solid ${t.color}55` }}
+                      title={`Título da semana passada: ${t.label} — ${t.desc}`}
+                    >
+                      <span aria-hidden="true">{t.icon}</span>{t.label}
+                    </span>
+                  ))}
                   {!activeKey && (() => {
                     const top = topDisc(entry.user_id)
                     if (!top) return null
                     return (
                       <div
-                        className="inline-flex items-center gap-1.5 mt-1.5 max-w-full rounded-full pl-1 pr-2.5 py-0.5 text-[11px] font-bold"
+                        className="inline-flex items-center gap-1.5 max-w-full rounded-full pl-1 pr-2.5 py-0.5 text-[11px] font-bold"
                         style={{ background: 'rgba(212,160,23,0.10)', border: '1px solid rgba(212,160,23,0.35)', color: '#b8860b' }}
                         title={`Disciplina com mais questões${mode === 'season' ? ' na temporada' : ''}: ${top.label} · ${top.questions} questões`}
                       >
@@ -453,6 +620,7 @@ export function Leaderboard() {
                       </div>
                     )
                   })()}
+                  </div>
                 </div>
 
                 {/* Stats: volume + conceitos + constância (sem taxa de acerto) */}
@@ -480,6 +648,19 @@ export function Leaderboard() {
                       </div>
                     </div>
                   )}
+                  {achMap && !activeKey && (() => {
+                    const n = achMap.get(entry.user_id) ?? 0
+                    return (
+                      <div title={`${n} de ${ACHIEVEMENT_TOTAL} conquistas desbloqueadas${mode === 'season' ? ' na temporada' : ''}`}>
+                        <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: n > 0 ? '#b8860b' : 'rgb(var(--color-dim))' }}>
+                          {n}<span className="text-[11px] font-bold opacity-60">/{ACHIEVEMENT_TOTAL}</span>
+                        </div>
+                        <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
+                          {n === 1 ? 'conquista' : 'conquistas'}
+                        </div>
+                      </div>
+                    )
+                  })()}
                   {studyDays && (() => {
                     const c = consistency(entry.user_id)
                     return (

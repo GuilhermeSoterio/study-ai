@@ -184,6 +184,31 @@ function computeStreak(dates: Set<string>, asOf: Date = studyNow()): { current: 
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
+/** Avalia o catálogo a partir de estatísticas já calculadas (usado também no ranking). */
+export function evaluateAchievements(computed: ComputedStats): Achievement[] {
+  return CATALOG.map(def => {
+    const raw      = def.getValue(computed)
+    const current  = Math.min(raw, def.target)
+    const unlocked = raw >= def.target
+    return {
+      id:       def.id,
+      category: def.category,
+      icon:     def.icon,
+      label:    def.label,
+      desc:     def.desc,
+      rarity:   def.rarity,
+      unlocked,
+      progress: { current, target: def.target },
+    }
+  })
+
+}
+
+/** Sequência atual e melhor sequência a partir de uma lista de datas. */
+export function streaksFromDates(dates: string[], asOf: Date = studyNow()) {
+  return computeStreak(new Set(dates), asOf)
+}
+
 /** Calcula as conquistas a partir das sessões (função pura — usada também no resumo diário). */
 export function computeAchievements(
   sessionStats: SessionStat[], asOf: Date = studyNow(),
@@ -218,21 +243,7 @@ export function computeAchievements(
     eliteDays:     computeEliteDays(sessionStats).length,
   }
 
-  const achievements: Achievement[] = CATALOG.map(def => {
-    const raw      = def.getValue(computed)
-    const current  = Math.min(raw, def.target)
-    const unlocked = raw >= def.target
-    return {
-      id:       def.id,
-      category: def.category,
-      icon:     def.icon,
-      label:    def.label,
-      desc:     def.desc,
-      rarity:   def.rarity,
-      unlocked,
-      progress: { current, target: def.target },
-    }
-  })
+  const achievements = evaluateAchievements(computed)
 
   return { achievements, stats: computed }
 }

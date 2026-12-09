@@ -336,6 +336,88 @@ AS $func$
   FROM q FULL OUTER JOIN c ON c.user_id = q.user_id AND c.disc = q.disc;
 $func$;
 
+-- TÍTULOS DA SEMANA: números de cada usuário por semana (segunda a domingo)
+-- desde p_start: questões, conceitos, disciplinas distintas e questões feitas
+-- entre 22h e 4h (horário de Brasília). Os títulos são calculados no app.
+CREATE OR REPLACE FUNCTION get_weekly_stats(p_start TEXT)
+RETURNS TABLE (
+  user_id    UUID,
+  week_start TEXT,
+  questions  BIGINT,
+  conceitos  BIGINT,
+  discs      BIGINT,
+  night_q    BIGINT
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+  WITH s AS (
+    SELECT s.user_id,
+           to_char(date_trunc('week', s.date::date), 'YYYY-MM-DD') AS wk,
+           SUM(s.total)::BIGINT AS questions,
+           COUNT(DISTINCT lower(trim(s.disc)))::BIGINT AS discs,
+           SUM(CASE WHEN EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') >= 22
+                     OR EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') < 4
+                    THEN s.total ELSE 0 END)::BIGINT AS night_q
+    FROM sessions s
+    WHERE s.total > 0 AND s.date >= p_start
+    GROUP BY 1, 2
+  ),
+  c AS (
+    SELECT k.user_id,
+           to_char(date_trunc('week', (to_timestamp(k.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo' - INTERVAL '4 hours')::date), 'YYYY-MM-DD') AS wk,
+           COUNT(*)::BIGINT AS conceitos
+    FROM conceitos k
+    WHERE (to_timestamp(k.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo' - INTERVAL '4 hours')::date >= p_start::date
+    GROUP BY 1, 2
+  )
+  SELECT COALESCE(s.user_id, c.user_id), COALESCE(s.wk, c.wk),
+         COALESCE(s.questions, 0), COALESCE(c.conceitos, 0),
+         COALESCE(s.discs, 0), COALESCE(s.night_q, 0)
+  FROM s FULL OUTER JOIN c ON c.user_id = s.user_id AND c.wk = s.wk;
+$func$;
+
+-- RANKING · CONQUISTAS: números de cada usuário desde p_since (NULL = sempre)
+-- para avaliar o catálogo de conquistas no app (mesmas regras do dashboard).
+CREATE OR REPLACE FUNCTION get_ranking_achievements(p_since TEXT DEFAULT NULL)
+RETURNS TABLE (
+  user_id       UUID,
+  total_q       BIGINT,
+  total_correct BIGINT,
+  sessions      BIGINT,
+  uniq_mats     BIGINT,
+  uniq_discs    BIGINT,
+  best_day_q    BIGINT,
+  elite_days    BIGINT,
+  study_days    TEXT[]
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+  WITH s AS (
+    SELECT * FROM sessions WHERE p_since IS NULL OR date >= p_since
+  ),
+  per_day AS (
+    SELECT user_id, date, SUM(total) AS t, SUM(correct) AS c
+    FROM s GROUP BY user_id, date
+  ),
+  days AS (
+    SELECT user_id,
+           MAX(t)::BIGINT AS best_day_q,
+           COUNT(*) FILTER (WHERE t >= 10 AND ROUND(100.0 * c / NULLIF(t, 0)) >= 80)::BIGINT AS elite_days,
+           ARRAY_AGG(date ORDER BY date) FILTER (WHERE t > 0) AS study_days
+    FROM per_day GROUP BY user_id
+  )
+  SELECT s.user_id,
+         SUM(s.total)::BIGINT, SUM(s.correct)::BIGINT, COUNT(*)::BIGINT,
+         COUNT(DISTINCT s.mat)::BIGINT, COUNT(DISTINCT s.disc)::BIGINT,
+         d.best_day_q, d.elite_days, d.study_days
+  FROM s JOIN days d ON d.user_id = s.user_id
+  GROUP BY s.user_id, d.best_day_q, d.elite_days, d.study_days;
+$func$;
+
 -- RANK_CARDS (EloCards — alta incidência, ranqueados por frequência em provas)
 CREATE TABLE IF NOT EXISTS rank_cards (
   id             TEXT PRIMARY KEY,

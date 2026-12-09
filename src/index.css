@@ -416,3 +416,16 @@
 @media (prefers-reduced-motion: reduce) {
   .flame-outer, .flame-mid, .flame-inner, .streak-flame-glow, .streak-ember { animation: none; }
 }
+
+/* ── Selo de título da semana (Ranking) ──────────────────────────────────── */
+.title-badge { position: relative; overflow: hidden; }
+.title-badge::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.65), transparent);
+  animation: title-shine 3.5s ease-in-out infinite;
+}
+@keyframes title-shine {
+  0%, 70% { left: -60%; }
+  100%    { left: 130%; }
+}
+@media (prefers-reduced-motion: reduce) { .title-badge::after { animation: none; display: none; } }
