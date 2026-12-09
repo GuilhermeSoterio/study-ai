@@ -303,6 +303,39 @@ AS $func$
   LEFT JOIN mats m ON m.user_id = d.user_id;
 $func$;
 
+-- RANKING · POR DISCIPLINA: questões, dias estudados e conceitos de cada
+-- usuário em cada disciplina, desde p_since (NULL = desde sempre). Usado no
+-- selo da disciplina principal, na contagem de conceitos e no filtro por disciplina.
+CREATE OR REPLACE FUNCTION get_ranking_disc(p_since TEXT DEFAULT NULL)
+RETURNS TABLE (
+  user_id   UUID,
+  disc      TEXT,
+  questions BIGINT,
+  days      BIGINT,
+  conceitos BIGINT
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+  WITH q AS (
+    SELECT s.user_id, s.disc, SUM(s.total)::BIGINT AS questions, COUNT(DISTINCT s.date)::BIGINT AS days
+    FROM sessions s
+    WHERE s.total > 0 AND (p_since IS NULL OR s.date >= p_since)
+    GROUP BY s.user_id, s.disc
+  ),
+  c AS (
+    SELECT k.user_id, k.disc, COUNT(*)::BIGINT AS conceitos
+    FROM conceitos k
+    WHERE p_since IS NULL
+       OR (to_timestamp(k.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo')::date >= p_since::date
+    GROUP BY k.user_id, k.disc
+  )
+  SELECT COALESCE(q.user_id, c.user_id), COALESCE(q.disc, c.disc),
+         COALESCE(q.questions, 0), COALESCE(q.days, 0), COALESCE(c.conceitos, 0)
+  FROM q FULL OUTER JOIN c ON c.user_id = q.user_id AND c.disc = q.disc;
+$func$;
+
 -- RANK_CARDS (EloCards — alta incidência, ranqueados por frequência em provas)
 CREATE TABLE IF NOT EXISTS rank_cards (
   id             TEXT PRIMARY KEY,

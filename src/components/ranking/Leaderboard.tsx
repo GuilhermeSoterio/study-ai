@@ -27,17 +27,52 @@ export function rankFromTotal(total: number, bigGoal: number) {
 }
 
 interface ExtrasRow {
-  user_id:       string
-  study_days:    string[] | null
-  top_disc:      string | null
-  top_mat:       string | null
-  top_mat_total: number | null
+  user_id:    string
+  study_days: string[] | null
 }
-type TopMat = { disc: string; mat: string; total: number }
 
-const toTopMap = (rows: ExtrasRow[]) => new Map<string, TopMat>(
-  rows.filter(r => r.top_mat).map(r => [r.user_id, { disc: r.top_disc ?? '', mat: r.top_mat!, total: Number(r.top_mat_total ?? 0) }]),
-)
+interface DiscRow {
+  user_id:   string
+  disc:      string
+  questions: number
+  days:      number
+  conceitos: number
+}
+
+type DiscStat = { questions: number; days: number; conceitos: number }
+
+interface DiscIndex {
+  byUser: Map<string, Map<string, DiscStat>>   // usuário → disciplina (chave) → números
+  label:  Map<string, string>                  // chave → nome exibido
+  order:  string[]                             // disciplinas por volume total
+}
+
+// "Português", "portugues " e "PORTUGUÊS" viram a mesma disciplina
+const discKey = (d: string) => d.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+
+function buildDiscIndex(rows: DiscRow[]): DiscIndex {
+  const byUser = new Map<string, Map<string, DiscStat>>()
+  const labelVotes = new Map<string, Map<string, number>>()
+  const volume = new Map<string, number>()
+  for (const r of rows) {
+    const k = discKey(r.disc)
+    if (!k) continue
+    const q = Number(r.questions), d = Number(r.days), c = Number(r.conceitos)
+    const um = byUser.get(r.user_id) ?? new Map<string, DiscStat>()
+    const cur = um.get(k) ?? { questions: 0, days: 0, conceitos: 0 }
+    um.set(k, { questions: cur.questions + q, days: Math.max(cur.days, d), conceitos: cur.conceitos + c })
+    byUser.set(r.user_id, um)
+    const votes = labelVotes.get(k) ?? new Map<string, number>()
+    votes.set(r.disc.trim(), (votes.get(r.disc.trim()) ?? 0) + q + c + 1)
+    labelVotes.set(k, votes)
+    volume.set(k, (volume.get(k) ?? 0) + q * 10 + c)
+  }
+  const label = new Map([...labelVotes].map(([k, v]) => [k, [...v].sort((a, b) => b[1] - a[1])[0][0]]))
+  const order = [...volume].sort((a, b) => b[1] - a[1]).map(([k]) => k)
+  return { byUser, label, order }
+}
+
+const EMPTY_INDEX: DiscIndex = { byUser: new Map(), label: new Map(), order: [] }
 
 // Chama animada: tamanho/brilho crescem com a sequência
 function StreakFlame({ streak }: { streak: number }) {
@@ -68,8 +103,9 @@ export function Leaderboard() {
   const [geral,       setGeral]       = useState<RankingEntry[]>([])
   const [season,      setSeason]      = useState<RankingEntry[]>([])
   const [studyDays,   setStudyDays]   = useState<Map<string, string[]> | null>(null)
-  const [topGeral,    setTopGeral]    = useState<Map<string, TopMat>>(new Map())
-  const [topSeason,   setTopSeason]   = useState<Map<string, TopMat>>(new Map())
+  const [discGeral,   setDiscGeral]   = useState<DiscIndex>(EMPTY_INDEX)
+  const [discSeason,  setDiscSeason]  = useState<DiscIndex>(EMPTY_INDEX)
+  const [discFilter,  setDiscFilter]  = useState<string | null>(null)   // chave da disciplina
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -80,17 +116,18 @@ export function Leaderboard() {
   async function loadRanking() {
     setLoading(true)
     setError(null)
-    const [g, t, xg, xs] = await Promise.all([
+    const [g, t, x, dg, ds] = await Promise.all([
       supabase.rpc('get_ranking'),
       SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
       supabase.rpc('get_ranking_extras', { p_since: null }),
-      SEASON_START ? supabase.rpc('get_ranking_extras', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
+      supabase.rpc('get_ranking_disc', { p_since: null }),
+      SEASON_START ? supabase.rpc('get_ranking_disc', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
     ])
-    // Sem a função ainda (SQL não aplicado): o ranking funciona, só sem sequência/dias/selo
-    const rowsG = (xg.error ? [] : (xg.data ?? [])) as ExtrasRow[]
-    setStudyDays(xg.error ? null : new Map(rowsG.map(r => [r.user_id, r.study_days ?? []])))
-    setTopGeral(toTopMap(rowsG))
-    setTopSeason(toTopMap((xs.error ? [] : (xs.data ?? [])) as ExtrasRow[]))
+    // Sem as funções ainda (SQL não aplicado): o ranking funciona, só sem os extras
+    const rowsX = (x.error ? [] : (x.data ?? [])) as ExtrasRow[]
+    setStudyDays(x.error ? null : new Map(rowsX.map(r => [r.user_id, r.study_days ?? []])))
+    setDiscGeral(dg.error ? EMPTY_INDEX : buildDiscIndex((dg.data ?? []) as DiscRow[]))
+    setDiscSeason(ds.error ? EMPTY_INDEX : buildDiscIndex((ds.data ?? []) as DiscRow[]))
     if (g.error) {
       setError('Função get_ranking não encontrada. Execute o SQL de migração no Supabase.')
     } else {
@@ -151,12 +188,42 @@ export function Leaderboard() {
     const days = mode === 'season' && SEASON_START ? all.filter(d => d >= SEASON_START) : all
     return { streak: currentStreakFrom(new Set(all)), days: days.length }
   }
-  // Ordem: questões → dias estudados → sequência (sem taxa de acerto, que é fácil de inflar)
-  const entries = [...(mode === 'season' ? season : geral)].sort((a, b) => {
-    if (b.total_questions !== a.total_questions) return b.total_questions - a.total_questions
-    const ca = consistency(a.user_id), cb = consistency(b.user_id)
-    return cb.days - ca.days || cb.streak - ca.streak
-  })
+  const discIdx   = mode === 'season' ? discSeason : discGeral
+  const hasDisc   = discIdx.order.length > 0
+  const activeKey = discFilter && discIdx.label.has(discFilter) ? discFilter : null
+  const discLabel = activeKey ? discIdx.label.get(activeKey)! : ''
+
+  // Números de cada usuário no recorte atual (todas as disciplinas ou uma só)
+  const view = (e: RankingEntry) => {
+    const um = discIdx.byUser.get(e.user_id)
+    if (activeKey) {
+      const s = um?.get(activeKey)
+      return { questions: s?.questions ?? 0, conceitos: s?.conceitos ?? 0, discDays: s?.days ?? 0 }
+    }
+    let conceitos = 0
+    um?.forEach(s => { conceitos += s.conceitos })
+    return { questions: e.total_questions, conceitos, discDays: 0 }
+  }
+  // Disciplina principal (mais questões) de cada usuário no módulo
+  const topDisc = (uid: string) => {
+    let best: { key: string; questions: number } | null = null
+    discIdx.byUser.get(uid)?.forEach((s, key) => {
+      if (s.questions > 0 && (!best || s.questions > best.questions)) best = { key, questions: s.questions }
+    })
+    const b = best as { key: string; questions: number } | null
+    return b ? { label: discIdx.label.get(b.key) ?? b.key, questions: b.questions } : null
+  }
+
+  // Ordem: questões → conceitos → dias estudados → sequência (sem taxa de acerto)
+  const entries = [...(mode === 'season' ? season : geral)]
+    .filter(e => !activeKey || view(e).questions > 0 || view(e).conceitos > 0)
+    .sort((a, b) => {
+      const va = view(a), vb = view(b)
+      if (vb.questions !== va.questions) return vb.questions - va.questions
+      if (vb.conceitos !== va.conceitos) return vb.conceitos - va.conceitos
+      const ca = consistency(a.user_id), cb = consistency(b.user_id)
+      return cb.days - ca.days || cb.streak - ca.streak
+    })
   // Patente sempre pelo total geral (a meta é de longo prazo)
   const geralTotal = new Map(geral.map(e => [e.user_id, e.total_questions]))
 
@@ -168,9 +235,11 @@ export function Leaderboard() {
         <div>
           <div className="text-[22px] font-black text-text tracking-tight">Ranking</div>
           <div className="text-[12px] text-muted mt-0.5">
-            {mode === 'season'
-              ? `${CURRENT_SEASON.label} · conta só as questões desde ${SEASON_START_BR}`
-              : 'Competição geral entre todos os usuários'}
+            {activeKey
+              ? `Quem mais estudou ${discLabel}${mode === 'season' ? ` desde ${SEASON_START_BR}` : ''}`
+              : mode === 'season'
+                ? `${CURRENT_SEASON.label} · conta só as questões desde ${SEASON_START_BR}`
+                : 'Competição geral entre todos os usuários'}
           </div>
         </div>
         <button
@@ -199,6 +268,32 @@ export function Leaderboard() {
         </div>
       )}
 
+      {/* Filtro por disciplina */}
+      {hasDisc && (
+        <div className="-mx-1 px-1 overflow-x-auto">
+          <div className="flex gap-1.5 w-max pb-1" role="tablist" aria-label="Filtrar por disciplina">
+            {[null, ...discIdx.order].map(key => {
+              const active = key === activeKey
+              const label  = key ? discIdx.label.get(key) ?? key : 'Todas as disciplinas'
+              return (
+                <button
+                  key={key ?? 'all'}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setDiscFilter(key)}
+                  className={`inline-flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-full border whitespace-nowrap transition-colors ${
+                    active ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-surface text-muted hover:text-text'
+                  }`}
+                >
+                  <span aria-hidden="true">{key ? getDiscIcon(label) : '🏆'}</span>
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Estado de erro (migração não aplicada) */}
       {error && (
         <div className="bg-danger/10 border border-danger/30 rounded-sm p-4 text-[12px] text-danger leading-relaxed">
@@ -215,7 +310,7 @@ export function Leaderboard() {
       {/* Lista vazia */}
       {!loading && !error && entries.length === 0 && (
         <div className="text-center py-16 text-muted text-[12px]">
-          Nenhum usuário com sessões registradas ainda.
+          {activeKey ? `Ninguém estudou ${discLabel} ${mode === 'season' ? 'nesta temporada' : 'ainda'}.` : 'Nenhum usuário com sessões registradas ainda.'}
         </div>
       )}
 
@@ -227,13 +322,14 @@ export function Leaderboard() {
             const rank    = rankFromTotal(geralTotal.get(entry.user_id) ?? entry.total_questions, entry.big_goal)
             const posColor = i < 3 ? POS_COLOR[i] : 'rgb(var(--color-dim))'
             const posLabel = i < 3 ? POS_ICON[i]  : `#${i + 1}`
+            const v        = view(entry)
 
             return (
               <div
                 key={entry.user_id}
                 onClick={() => { if (!editingName) navigate(`/perfil/${entry.user_id}`) }}
                 title="Ver perfil"
-                className="bg-surface border rounded-sm p-4 flex items-center gap-4 transition-all cursor-pointer hover:bg-surface2"
+                className="bg-surface border rounded-sm p-4 flex flex-wrap items-center gap-x-4 gap-y-3 transition-all cursor-pointer hover:bg-surface2"
                 style={{
                   borderColor: isMe ? '#4a7c59' : 'rgb(var(--color-border))',
                   boxShadow:   isMe ? '0 0 0 1px rgba(74,124,89,0.25)' : undefined,
@@ -261,7 +357,7 @@ export function Leaderboard() {
                 </div>
 
                 {/* Nome + patente */}
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-[150px]">
                   {isMe && editingName ? (
                     <div className="flex items-center gap-2 flex-wrap">
                       <input
@@ -313,34 +409,51 @@ export function Leaderboard() {
                     {rank.insig} {rank.name}
                     <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta</span>
                   </div>
-                  {(() => {
-                    const top = (mode === 'season' ? topSeason : topGeral).get(entry.user_id)
+                  {!activeKey && (() => {
+                    const top = topDisc(entry.user_id)
                     if (!top) return null
                     return (
                       <div
                         className="inline-flex items-center gap-1.5 mt-1.5 max-w-full rounded-full pl-1 pr-2.5 py-0.5 text-[11px] font-bold"
                         style={{ background: 'rgba(212,160,23,0.10)', border: '1px solid rgba(212,160,23,0.35)', color: '#b8860b' }}
-                        title={`Matéria com mais questões${mode === 'season' ? ' na temporada' : ''}: ${top.mat} (${top.disc}) · ${top.total} questões`}
+                        title={`Disciplina com mais questões${mode === 'season' ? ' na temporada' : ''}: ${top.label} · ${top.questions} questões`}
                       >
                         <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0"
                           style={{ background: 'rgba(212,160,23,0.18)' }}>
-                          {getDiscIcon(top.disc)}
+                          {getDiscIcon(top.label)}
                         </span>
-                        <span className="truncate">{top.mat}</span>
-                        <span className="font-semibold opacity-70 shrink-0 tabular-nums">· {top.total}q</span>
+                        <span className="truncate">{top.label}</span>
+                        <span className="font-semibold opacity-70 shrink-0 tabular-nums">· {top.questions}q</span>
                       </div>
                     )
                   })()}
                 </div>
 
-                {/* Stats: volume + constância (sem taxa de acerto) */}
-                <div className="flex gap-4 sm:gap-5 shrink-0 text-right">
+                {/* Stats: volume + conceitos + constância (sem taxa de acerto) */}
+                <div className="flex gap-4 sm:gap-5 shrink-0 text-right ml-auto">
                   <div>
                     <div className="text-[20px] font-black text-text tabular-nums leading-none">
-                      {entry.total_questions.toLocaleString('pt-BR')}
+                      {v.questions.toLocaleString('pt-BR')}
                     </div>
-                    <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">{mode === 'season' ? 'na temporada' : 'questões'}</div>
+                    <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
+                      {activeKey ? 'questões' : mode === 'season' ? 'na temporada' : 'questões'}
+                    </div>
+                    {activeKey && (
+                      <div className="text-[10px] text-dim tabular-nums mt-0.5">
+                        {v.discDays} {v.discDays === 1 ? 'dia' : 'dias'}
+                      </div>
+                    )}
                   </div>
+                  {hasDisc && (
+                    <div title={`${v.conceitos} conceito(s) registrado(s)${activeKey ? ` em ${discLabel}` : ''}${mode === 'season' ? ' na temporada' : ''}`}>
+                      <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: v.conceitos > 0 ? '#7c5cd6' : 'rgb(var(--color-dim))' }}>
+                        {v.conceitos.toLocaleString('pt-BR')}
+                      </div>
+                      <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
+                        {v.conceitos === 1 ? 'conceito' : 'conceitos'}
+                      </div>
+                    </div>
+                  )}
                   {studyDays && (() => {
                     const c = consistency(entry.user_id)
                     return (
@@ -370,7 +483,7 @@ export function Leaderboard() {
       {/* Nota de rodapé */}
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
-          {mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente calculada com base na meta individual de cada usuário
+          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente calculada com base na meta individual de cada usuário
         </div>
       )}
 
