@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
@@ -74,15 +74,41 @@ function buildDiscIndex(rows: DiscRow[]): DiscIndex {
 
 const EMPTY_INDEX: DiscIndex = { byUser: new Map(), label: new Map(), order: [] }
 
-// Chama animada: tamanho/brilho crescem com a sequência
+// Chama animada em SVG (3 camadas tremulando em ritmos diferentes);
+// tamanho, brilho e faíscas crescem com a sequência.
 function StreakFlame({ streak }: { streak: number }) {
+  const uid = useId().replace(/:/g, '')
   if (streak <= 0) return null
   const tier = streak >= 14 ? 3 : streak >= 7 ? 2 : streak >= 3 ? 1 : 0
   return (
     <span className={`streak-flame streak-flame-${tier}`} aria-hidden="true">
       <span className="streak-flame-glow" />
-      <span className="streak-flame-emoji">🔥</span>
+      <svg className="flame-svg" viewBox="0 0 24 32">
+        <defs>
+          <linearGradient id={`fo${uid}`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%"   stopColor="#d62800" />
+            <stop offset="55%"  stopColor="#ff5a1f" />
+            <stop offset="100%" stopColor="#ff9a3c" />
+          </linearGradient>
+          <linearGradient id={`fm${uid}`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%"   stopColor="#ff7a00" />
+            <stop offset="100%" stopColor="#ffc23d" />
+          </linearGradient>
+          <radialGradient id={`fi${uid}`} cx="50%" cy="75%" r="60%">
+            <stop offset="0%"   stopColor="#fffbe6" />
+            <stop offset="60%"  stopColor="#ffe36b" />
+            <stop offset="100%" stopColor="#ffb21f" />
+          </radialGradient>
+        </defs>
+        <path className="flame-outer" fill={`url(#fo${uid})`}
+          d="M12 1C14 7 20 10 20 19C20 26 16.4 31 12 31C7.6 31 4 26 4 19C4 14 7 11 8 7C9 10 10 11 11 11C11 7 11 4 12 1Z" />
+        <path className="flame-mid" fill={`url(#fm${uid})`}
+          d="M12 9C13.5 13 17 15 17 21C17 26 14.8 29 12 29C9.2 29 7 26 7 21C7 18 9 16 9.5 14C10.5 16 11.2 16.5 12 16.5C12 14 11.6 11.5 12 9Z" />
+        <path className="flame-inner" fill={`url(#fi${uid})`}
+          d="M12 17C13 19.5 15 21 15 24C15 27 13.6 28.5 12 28.5C10.4 28.5 9 27 9 24C9 22 10.5 20.5 12 17Z" />
+      </svg>
       {tier >= 2 && <><span className="streak-ember streak-ember-a" /><span className="streak-ember streak-ember-b" /></>}
+      {tier >= 3 && <span className="streak-ember streak-ember-c" />}
     </span>
   )
 }
