@@ -207,9 +207,8 @@ function UserRanking() {
             </div>
 
             {u.total_questions > 0 && (
-              <div className="flex justify-between text-[9px] text-muted mt-0.5">
-                <span>{u.total_questions.toLocaleString('pt-BR')} questões</span>
-                <span>{u.accuracy}% acerto</span>
+              <div className="text-[9px] text-muted mt-0.5">
+                {u.total_questions.toLocaleString('pt-BR')} questões
               </div>
             )}
           </div>

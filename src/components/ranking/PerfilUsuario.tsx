@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
-import { localDate, studyNow } from '@/lib/utils'
+import { localDate, studyNow, currentStreakFrom } from '@/lib/utils'
 import { rankFromTotal } from './Leaderboard'
 
 // ── Tipos (espelham o JSON de get_user_profile) ──────────────────────────────
@@ -41,14 +41,6 @@ const fmtDate = (iso: string) => {
   return `${d}/${m}/${y}`
 }
 
-// Dias consecutivos com estudo terminando hoje (ou ontem, se hoje ainda não estudou).
-function currentStreak(dates: Set<string>): number {
-  const day = studyNow()
-  if (!dates.has(localDate(day))) day.setDate(day.getDate() - 1)
-  let n = 0
-  while (dates.has(localDate(day))) { n++; day.setDate(day.getDate() - 1) }
-  return n
-}
 
 function bestStreak(sorted: string[]): number {
   let best = 0, run = 0, prev: Date | null = null
@@ -88,7 +80,7 @@ function Stat({ label, value, sub, color }: { label: string; value: string; sub?
 }
 
 // Barras verticais de questões por dia (uma série, uma cor) com tooltip no hover.
-function DailyChart({ daily, days }: { daily: ProfileData['daily']; days: number }) {
+function DailyChart({ daily, days, showAcc }: { daily: ProfileData['daily']; days: number; showAcc: boolean }) {
   const [hover, setHover] = useState<number | null>(null)
 
   const series = useMemo(() => {
@@ -112,7 +104,7 @@ function DailyChart({ daily, days }: { daily: ProfileData['daily']; days: number
     <div className="space-y-2">
       <div className="h-5 text-[11px] text-muted">
         {h
-          ? <><span className="text-text font-semibold">{fmtDate(h.date)}</span> · {h.total} questões{h.total > 0 && <> · {pct(h)}% de acerto</>}</>
+          ? <><span className="text-text font-semibold">{fmtDate(h.date)}</span> · {h.total} questões{showAcc && h.total > 0 && <> · {pct(h)}% de acerto</>}</>
           : <>Passe o mouse sobre uma barra para ver o dia</>}
       </div>
       <div className="flex items-end h-36 border-b border-border" style={{ gap: 2 }} onMouseLeave={() => setHover(null)}>
@@ -144,17 +136,17 @@ function DailyChart({ daily, days }: { daily: ProfileData['daily']; days: number
 }
 
 // Barra horizontal de volume com acerto em texto ao lado.
-function VolumeRow({ label, sub, agg, max }: { label: string; sub?: string; agg: Agg; max: number }) {
+function VolumeRow({ label, sub, agg, max, showAcc }: { label: string; sub?: string; agg: Agg; max: number; showAcc: boolean }) {
   const p = pct(agg)
   return (
-    <div className="space-y-1" title={`${agg.total} questões · ${agg.correct} acertos · ${p}%`}>
+    <div className="space-y-1" title={showAcc ? `${agg.total} questões · ${agg.correct} acertos · ${p}%` : `${agg.total} questões`}>
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
           <span className="text-[12px] font-semibold text-text">{label}</span>
           {sub && <span className="text-[10px] text-muted ml-1.5">{sub}</span>}
         </div>
         <div className="text-[11px] tabular-nums shrink-0 text-muted">
-          {agg.total.toLocaleString('pt-BR')}q · <span className="font-bold" style={{ color: accColor(p) }}>{p}%</span>
+          {agg.total.toLocaleString('pt-BR')}q{showAcc && <> · <span className="font-bold" style={{ color: accColor(p) }}>{p}%</span></>}
         </div>
       </div>
       <div className="h-1.5 bg-surface3 rounded-full overflow-hidden">
@@ -197,7 +189,7 @@ export function PerfilUsuario() {
     const mats   = data.by_mat.filter(m => m.total >= MIN_Q_MAT)
     const byAcc  = [...mats].sort((a, b) => pct(b) - pct(a) || b.total - a.total)
     return {
-      streak:     currentStreak(set),
+      streak:     currentStreakFrom(set),
       best:       bestStreak(dates),
       strong:     byAcc.slice(0, 5),
       weak:       [...byAcc].reverse().slice(0, 5),
@@ -222,6 +214,8 @@ export function PerfilUsuario() {
   const accuracy = pct({ total: totals.questions, correct: totals.correct })
   const rank     = rankFromTotal(totals.questions, profile.big_goal)
   const isMe     = profile.user_id === myId
+  // Taxa de acerto é pessoal: só aparece no próprio perfil
+  const showAcc  = isMe
   const discMax  = Math.max(...data.by_disc.map(d => d.total), 1)
   const recent   = discFilter ? data.recent.filter(r => r.disc === discFilter) : data.recent
 
@@ -314,9 +308,9 @@ export function PerfilUsuario() {
         <div className="space-y-4 min-w-0">
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
-        <Stat label="Questões"       value={totals.questions.toLocaleString('pt-BR')} sub={`${totals.correct.toLocaleString('pt-BR')} acertos`} />
-        <Stat label="Acerto"         value={`${accuracy}%`} color={totals.questions > 0 ? accColor(accuracy) : undefined} />
+      <div className={`grid grid-cols-2 sm:grid-cols-3 gap-3 ${showAcc ? 'xl:grid-cols-5' : 'xl:grid-cols-4'}`}>
+        <Stat label="Questões"       value={totals.questions.toLocaleString('pt-BR')} sub={showAcc ? `${totals.correct.toLocaleString('pt-BR')} acertos` : undefined} />
+        {showAcc && <Stat label="Acerto" value={`${accuracy}%`} color={totals.questions > 0 ? accColor(accuracy) : undefined} />}
         <Stat label="Sessões"        value={totals.sessions.toLocaleString('pt-BR')} />
         <Stat label="Dias estudados" value={totals.study_days.toLocaleString('pt-BR')} sub={`média ${derived.avgPerDay} q/dia`} />
         <Stat label="Sequência"      value={`${derived.streak} ${derived.streak === 1 ? 'dia' : 'dias'}`} sub={`recorde: ${derived.best}`} />
@@ -345,14 +339,14 @@ export function PerfilUsuario() {
               </div>
             }
           >
-            <DailyChart daily={data.daily} days={days} />
+            <DailyChart daily={data.daily} days={days} showAcc={showAcc} />
           </Card>
 
           <div className="grid xl:grid-cols-2 gap-4">
             {/* Disciplinas */}
             <Card title="Por disciplina">
               <div className="space-y-3">
-                {data.by_disc.map(d => <VolumeRow key={d.disc} label={d.disc} agg={d} max={discMax} />)}
+                {data.by_disc.map(d => <VolumeRow key={d.disc} label={d.disc} agg={d} max={discMax} showAcc={showAcc} />)}
               </div>
             </Card>
 
@@ -380,8 +374,8 @@ export function PerfilUsuario() {
             </Card>
           </div>
 
-          {/* Pontos fortes / fracos */}
-          <div className="grid xl:grid-cols-2 gap-4">
+          {/* Pontos fortes / fracos (baseados em acerto: só no próprio perfil) */}
+          {showAcc && <div className="grid xl:grid-cols-2 gap-4">
             {([
               ['Pontos fortes', derived.strong],
               ['Pontos a melhorar', derived.weak],
@@ -407,7 +401,7 @@ export function PerfilUsuario() {
                 )}
               </Card>
             ))}
-          </div>
+          </div>}
 
           {/* Histórico */}
           <Card
@@ -431,7 +425,7 @@ export function PerfilUsuario() {
                     <th className="py-2 pr-3 font-bold">Matéria</th>
                     <th className="py-2 pr-3 font-bold">Banca</th>
                     <th className="py-2 pr-3 font-bold text-right">Questões</th>
-                    <th className="py-2 pr-3 font-bold text-right">Acerto</th>
+                    {showAcc && <th className="py-2 pr-3 font-bold text-right">Acerto</th>}
                     <th className="py-2 font-bold">Erro</th>
                   </tr>
                 </thead>
@@ -446,8 +440,8 @@ export function PerfilUsuario() {
                           <div className="text-[10px] text-muted">{r.disc}{r.tema ? ` · ${r.tema}` : ''}</div>
                         </td>
                         <td className="py-2 pr-3 text-muted">{r.banca ?? '—'}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums text-text">{r.correct}/{r.total}</td>
-                        <td className="py-2 pr-3 text-right tabular-nums font-bold" style={{ color: accColor(p) }}>{p}%</td>
+                        <td className="py-2 pr-3 text-right tabular-nums text-text">{showAcc ? `${r.correct}/${r.total}` : r.total}</td>
+                        {showAcc && <td className="py-2 pr-3 text-right tabular-nums font-bold" style={{ color: accColor(p) }}>{p}%</td>}
                         <td className="py-2 text-muted">{r.error_type ? ERROR_LABEL[r.error_type] ?? r.error_type : '—'}</td>
                       </tr>
                     )

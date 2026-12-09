@@ -50,6 +50,15 @@ export function studyNow(): Date {
   return new Date(Date.now() - STUDY_DAY_START_HOUR * 3600000)
 }
 
+/** Dias consecutivos com estudo terminando hoje (ou ontem, se hoje ainda não estudou). */
+export function currentStreakFrom(dates: Set<string>): number {
+  const day = studyNow()
+  if (!dates.has(localDate(day))) day.setDate(day.getDate() - 1)
+  let n = 0
+  while (dates.has(localDate(day))) { n++; day.setDate(day.getDate() - 1) }
+  return n
+}
+
 /** YYYY-MM-DD local. Sem argumento, devolve o dia de estudo atual. */
 export function localDate(d: Date = studyNow()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

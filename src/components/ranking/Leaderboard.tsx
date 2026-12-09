@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
 import { CURRENT_SEASON } from '@/lib/seasons'
+import { currentStreakFrom } from '@/lib/utils'
 
 interface RankingEntry {
   user_id:         string
@@ -11,7 +12,6 @@ interface RankingEntry {
   avatar_url:      string | null
   total_questions: number
   total_correct:   number
-  accuracy:        number
   sessions_count:  number
   big_goal:        number
 }
@@ -40,6 +40,7 @@ export function Leaderboard() {
   const [mode,        setMode]        = useState<Mode>(SEASON_START ? 'season' : 'geral')
   const [geral,       setGeral]       = useState<RankingEntry[]>([])
   const [season,      setSeason]      = useState<RankingEntry[]>([])
+  const [studyDays,   setStudyDays]   = useState<Map<string, string[]> | null>(null)
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -50,10 +51,15 @@ export function Leaderboard() {
   async function loadRanking() {
     setLoading(true)
     setError(null)
-    const [g, t] = await Promise.all([
+    const [g, t, d] = await Promise.all([
       supabase.rpc('get_ranking'),
       SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
+      supabase.rpc('get_ranking_days'),
     ])
+    // Sem a função ainda (SQL não aplicado): o ranking funciona, só sem sequência/dias
+    setStudyDays(d.error ? null : new Map(
+      ((d.data ?? []) as { user_id: string; study_days: string[] }[]).map(r => [r.user_id, r.study_days ?? []]),
+    ))
     if (g.error) {
       setError('Função get_ranking não encontrada. Execute o SQL de migração no Supabase.')
     } else {
@@ -108,7 +114,18 @@ export function Leaderboard() {
     loadRanking()
   }
 
-  const entries = mode === 'season' ? season : geral
+  // Constância de cada usuário: sequência atual (histórico completo) e dias estudados no módulo
+  const consistency = (uid: string) => {
+    const all  = studyDays?.get(uid) ?? []
+    const days = mode === 'season' && SEASON_START ? all.filter(d => d >= SEASON_START) : all
+    return { streak: currentStreakFrom(new Set(all)), days: days.length }
+  }
+  // Ordem: questões → dias estudados → sequência (sem taxa de acerto, que é fácil de inflar)
+  const entries = [...(mode === 'season' ? season : geral)].sort((a, b) => {
+    if (b.total_questions !== a.total_questions) return b.total_questions - a.total_questions
+    const ca = consistency(a.user_id), cb = consistency(b.user_id)
+    return cb.days - ca.days || cb.streak - ca.streak
+  })
   // Patente sempre pelo total geral (a meta é de longo prazo)
   const geralTotal = new Map(geral.map(e => [e.user_id, e.total_questions]))
 
@@ -267,27 +284,33 @@ export function Leaderboard() {
                   </div>
                 </div>
 
-                {/* Stats */}
-                <div className="flex gap-5 shrink-0 text-right">
+                {/* Stats: volume + constância (sem taxa de acerto) */}
+                <div className="flex gap-4 sm:gap-5 shrink-0 text-right">
                   <div>
                     <div className="text-[20px] font-black text-text tabular-nums leading-none">
                       {entry.total_questions.toLocaleString('pt-BR')}
                     </div>
                     <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">{mode === 'season' ? 'na temporada' : 'questões'}</div>
                   </div>
-                  <div>
-                    <div
-                      className="text-[20px] font-black tabular-nums leading-none"
-                      style={{
-                        color: entry.accuracy >= 75 ? '#4a7c59'
-                             : entry.accuracy >= 50 ? '#d4a017'
-                             : '#c0392b',
-                      }}
-                    >
-                      {entry.accuracy}%
-                    </div>
-                    <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">acerto</div>
-                  </div>
+                  {studyDays && (() => {
+                    const c = consistency(entry.user_id)
+                    return (
+                      <div title={`${c.streak} dia(s) seguido(s) · ${c.days} dia(s) estudado(s)${mode === 'season' ? ' na temporada' : ''}`}>
+                        <div
+                          className="text-[20px] font-black tabular-nums leading-none"
+                          style={{ color: c.streak > 0 ? '#e8833a' : 'rgb(var(--color-dim))' }}
+                        >
+                          {c.streak > 0 ? '🔥' : ''}{c.streak}
+                        </div>
+                        <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
+                          {c.streak === 1 ? 'dia seguido' : 'dias seguidos'}
+                        </div>
+                        <div className="text-[10px] text-dim tabular-nums mt-0.5">
+                          {c.days} {c.days === 1 ? 'dia' : 'dias'} {mode === 'season' ? 'na temp.' : 'no total'}
+                        </div>
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
             )

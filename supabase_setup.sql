@@ -267,6 +267,23 @@ AS $func$
   ORDER BY total_questions DESC, accuracy DESC;
 $func$;
 
+-- RANKING · DIAS DE ESTUDO: datas distintas com estudo de cada usuário.
+-- O ranking mostra sequência atual e dias estudados (não mostra taxa de acerto).
+CREATE OR REPLACE FUNCTION get_ranking_days()
+RETURNS TABLE (
+  user_id    UUID,
+  study_days TEXT[]
+)
+LANGUAGE SQL
+SECURITY DEFINER
+SET search_path = public
+AS $func$
+  SELECT s.user_id, ARRAY_AGG(DISTINCT s.date ORDER BY s.date) AS study_days
+  FROM sessions s
+  WHERE s.total > 0
+  GROUP BY s.user_id;
+$func$;
+
 -- RANK_CARDS (EloCards — alta incidência, ranqueados por frequência em provas)
 CREATE TABLE IF NOT EXISTS rank_cards (
   id             TEXT PRIMARY KEY,
