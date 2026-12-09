@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
-import { inSeason } from '@/lib/seasons'
+import { inSeason, CURRENT_SEASON } from '@/lib/seasons'
 import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
 
 type SortKey = 'volume' | 'taxa'
@@ -125,8 +125,16 @@ function UserRanking() {
   const [entries, setEntries] = useState<SidebarRankEntry[]>([])
 
   useEffect(() => {
-    supabase.rpc('get_ranking').then(({ data }) => {
-      if (data) setEntries(data as SidebarRankEntry[])
+    // Só a temporada atual (não o acumulado geral).
+    const req = CURRENT_SEASON.start
+      ? supabase.rpc('get_ranking_since', { p_since: CURRENT_SEASON.start })
+      : supabase.rpc('get_ranking')
+    req.then(({ data }) => {
+      if (data) setEntries(
+        (data as SidebarRankEntry[])
+          .filter(u => u.total_questions > 0)
+          .sort((a, b) => b.total_questions - a.total_questions),
+      )
     })
   }, [userId])
 
@@ -138,7 +146,7 @@ function UserRanking() {
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-black uppercase tracking-widest text-muted">Ranking</span>
-        <span className="text-[9px] text-dim">questões totais</span>
+        <span className="text-[9px] text-dim">questões · {CURRENT_SEASON.label}</span>
       </div>
 
       {entries.map((u, i) => {
