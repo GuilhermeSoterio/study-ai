@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { useScopedSessionStats } from '@/lib/seasonScope'
+import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
+import { inSeason } from '@/lib/seasons'
 
 export interface RankInfo {
   name:         string
@@ -55,7 +56,9 @@ function calcSubLevel(pct: number): { subLevel: 'N1' | 'N2' | 'N3'; subLabel: st
 }
 
 export function useRank(): RankInfo {
-  const sessionStats = useScopedSessionStats()
+  // Patente é da temporada atual: recomeça a cada temporada, em qualquer tela
+  const allStats     = useStore(s => s.sessionStats)
+  const sessionStats = useMemo(() => allStats.filter(s => inSeason(s.date, CURRENT_SEASON_RANGE)), [allStats])
   const flashcards   = useStore(s => s.flashcards)
   const config       = useStore(s => s.config)
 

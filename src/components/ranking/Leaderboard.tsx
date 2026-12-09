@@ -224,8 +224,8 @@ export function Leaderboard() {
       const ca = consistency(a.user_id), cb = consistency(b.user_id)
       return cb.days - ca.days || cb.streak - ca.streak
     })
-  // Patente sempre pelo total geral (a meta é de longo prazo)
-  const geralTotal = new Map(geral.map(e => [e.user_id, e.total_questions]))
+  // Patente sempre pela temporada atual (recomeça a cada temporada), nas duas abas
+  const seasonTotal = new Map((SEASON_START ? season : geral).map(e => [e.user_id, e.total_questions]))
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -319,7 +319,7 @@ export function Leaderboard() {
         <div className="space-y-2">
           {entries.map((entry, i) => {
             const isMe    = entry.user_id === userId
-            const rank    = rankFromTotal(geralTotal.get(entry.user_id) ?? entry.total_questions, entry.big_goal)
+            const rank    = rankFromTotal(seasonTotal.get(entry.user_id) ?? 0, entry.big_goal)
             const posColor = i < 3 ? POS_COLOR[i] : 'rgb(var(--color-dim))'
             const posLabel = i < 3 ? POS_ICON[i]  : `#${i + 1}`
             const v        = view(entry)
@@ -483,7 +483,7 @@ export function Leaderboard() {
       {/* Nota de rodapé */}
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
-          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente calculada com base na meta individual de cada usuário
+          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
         </div>
       )}
 

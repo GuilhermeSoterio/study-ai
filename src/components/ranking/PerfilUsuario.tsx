@@ -4,6 +4,8 @@ import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { localDate, studyNow, currentStreakFrom } from '@/lib/utils'
 import { rankFromTotal } from './Leaderboard'
+import { CURRENT_SEASON, inSeason } from '@/lib/seasons'
+import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
 
 // ── Tipos (espelham o JSON de get_user_profile) ──────────────────────────────
 
@@ -212,7 +214,9 @@ export function PerfilUsuario() {
 
   const { profile, totals, counts } = data
   const accuracy = pct({ total: totals.questions, correct: totals.correct })
-  const rank     = rankFromTotal(totals.questions, profile.big_goal)
+  // Patente é da temporada atual
+  const seasonQ  = data.daily.filter(d => inSeason(d.date, CURRENT_SEASON_RANGE)).reduce((s, d) => s + d.total, 0)
+  const rank     = rankFromTotal(seasonQ, profile.big_goal)
   const isMe     = profile.user_id === myId
   // Taxa de acerto é pessoal: só aparece no próprio perfil
   const showAcc  = isMe
@@ -263,7 +267,7 @@ export function PerfilUsuario() {
               {/* Progresso da meta */}
               <div className="space-y-1">
                 <div className="flex justify-between text-[11px]">
-                  <span className="text-muted">Meta de {profile.big_goal.toLocaleString('pt-BR')} questões</span>
+                  <span className="text-muted">Meta da {CURRENT_SEASON.label}: {seasonQ.toLocaleString('pt-BR')} / {profile.big_goal.toLocaleString('pt-BR')}</span>
                   <span className="font-bold tabular-nums" style={{ color: rank.color }}>{rank.pct}%</span>
                 </div>
                 <div className="h-2 bg-surface3 rounded-full overflow-hidden">
