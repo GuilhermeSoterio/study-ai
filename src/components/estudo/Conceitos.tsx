@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react'
 import { useStore } from '@/store'
 import { isDue, dueCount, calcNextDue } from '@/lib/srs'
 import type { Conceito } from '@/types'
+import { SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -261,7 +262,12 @@ function TabMaterias() {
     }
     // Sem busca, matérias com nível definido aparecem mesmo sem conceitos ainda,
     // para que cada nível mostre a trilha completa.
+    // A árvore do foco atual (SEFAZ DF) aparece inteira, mesmo sem conceitos.
     if (!search.trim()) {
+      for (const [d, mats] of Object.entries(SEFAZ_DISC)) {
+        if (!map.has(d)) map.set(d, new Map())
+        for (const m of mats) if (!map.get(d)!.has(m)) map.get(d)!.set(m, [])
+      }
       for (const [d, mats] of Object.entries(matLevels)) {
         for (const [m, lv] of Object.entries(mats)) {
           if (!lv) continue
