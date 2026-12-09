@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 import type { SessionStat } from '@/types'
 
@@ -131,7 +131,7 @@ export function calcEliteStreak(days: EliteDay[]): number {
   if (days.length === 0) return 0
   const set  = new Set(days.map(d => d.date))
   let streak = 0
-  const d    = new Date()
+  const d    = studyNow()
   while (true) {
     const key = localDate(d)
     if (!set.has(key)) break

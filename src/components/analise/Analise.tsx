@@ -5,7 +5,7 @@ import {
   PointElement, LineElement, BarElement, Tooltip, Filler,
 } from 'chart.js'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useTheme } from '@/hooks/useTheme'
 import type { SessionStat } from '@/types'
 
@@ -48,7 +48,7 @@ function WeekCompareSection() {
   const { dark } = useTheme()
 
   const { curr, prev } = useMemo(() => {
-    const mon     = isoMonday(new Date())
+    const mon     = isoMonday(studyNow())
     const prevMon = new Date(mon)
     prevMon.setDate(prevMon.getDate() - 7)
     return { curr: buildWeek(mon, stats), prev: buildWeek(prevMon, stats) }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { rankFromTotal } from './Leaderboard'
 
 // ── Tipos (espelham o JSON de get_user_profile) ──────────────────────────────
@@ -43,7 +43,7 @@ const fmtDate = (iso: string) => {
 
 // Dias consecutivos com estudo terminando hoje (ou ontem, se hoje ainda não estudou).
 function currentStreak(dates: Set<string>): number {
-  const day = new Date()
+  const day = studyNow()
   if (!dates.has(localDate(day))) day.setDate(day.getDate() - 1)
   let n = 0
   while (dates.has(localDate(day))) { n++; day.setDate(day.getDate() - 1) }
@@ -94,7 +94,7 @@ function DailyChart({ daily, days }: { daily: ProfileData['daily']; days: number
   const series = useMemo(() => {
     const byDate = new Map(daily.map(d => [d.date, d]))
     const out: (Agg & { date: string })[] = []
-    const day = new Date()
+    const day = studyNow()
     day.setDate(day.getDate() - (days - 1))
     for (let i = 0; i < days; i++) {
       const key = localDate(day)

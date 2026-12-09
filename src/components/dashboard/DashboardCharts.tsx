@@ -5,7 +5,7 @@ import {
   BarElement, Tooltip, Legend,
 } from 'chart.js'
 import { Card, CardLabel } from '@/components/ui/Card'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useTheme } from '@/hooks/useTheme'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 
@@ -44,7 +44,7 @@ export function DailyChart() {
     sessionStats.forEach(s => { map[s.date] = (map[s.date] ?? 0) + s.total })
     const labels: string[] = []
     const values: number[] = []
-    const today = new Date()
+    const today = studyNow()
     for (let i = 13; i >= 0; i--) {
       const d = new Date(today)
       d.setDate(d.getDate() - i)

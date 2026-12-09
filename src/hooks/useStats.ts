@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import type { SessionStat } from '@/types'
 import { useScopedSessionStats, useScopedSessions } from '@/lib/seasonScope'
 
@@ -11,7 +11,7 @@ function todayStr() {
 function calcStreak(stats: SessionStat[]) {
   const days = new Set(stats.map(s => s.date))
   let streak = 0
-  const d = new Date()
+  const d = studyNow()
   while (true) {
     const key = localDate(d)
     if (!days.has(key)) break
@@ -60,13 +60,13 @@ export function useStats() {
     const todayTotal   = sessions.filter(s => s.date === today)
                                  .reduce((s, r) => s + r.total, 0)
 
-    const weekStart    = new Date()
+    const weekStart    = studyNow()
     weekStart.setDate(weekStart.getDate() - 6)
     const weekTotal    = sessionStats
       .filter(s => s.date >= localDate(weekStart))
       .reduce((s, r) => s + r.total, 0)
 
-    const monthStart   = new Date()
+    const monthStart   = studyNow()
     monthStart.setDate(1)
     const monthTotal   = sessionStats
       .filter(s => s.date >= localDate(monthStart))

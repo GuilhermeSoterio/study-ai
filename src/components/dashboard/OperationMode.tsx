@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useStats } from '@/hooks/useStats'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow, STUDY_DAY_START_HOUR } from '@/lib/utils'
 
 interface Operation {
   name: string
@@ -23,7 +23,9 @@ function useCountdown() {
   useEffect(() => {
     function tick() {
       const now = new Date()
-      const end = new Date(); end.setHours(23, 59, 59, 999)
+      // fim do dia de estudo = 4h da manhã seguinte
+      const end = studyNow(); end.setHours(23, 59, 59, 999)
+      end.setTime(end.getTime() + STUDY_DAY_START_HOUR * 3600000)
       const d   = Math.max(0, end.getTime() - now.getTime())
       const h   = Math.floor(d / 3600000)
       const m   = Math.floor((d % 3600000) / 60000)

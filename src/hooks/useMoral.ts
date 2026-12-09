@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import type { SessionStat } from '@/types'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 
 function dateNDaysAgo(n: number): string {
-  const d = new Date()
+  const d = studyNow()
   d.setDate(d.getDate() - n)
   return localDate(d)
 }

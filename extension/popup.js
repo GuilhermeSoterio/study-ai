@@ -22,7 +22,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnEl.textContent = 'Reconectar';
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  // Dia de estudo (vira às 4h), igual ao content.js e ao app
+  const _d = new Date(Date.now() - 4 * 3600000);
+  const today = `${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
   countEl.textContent = d.todayDate === today ? (d.todayCount || 0) : 0;
 
   const saveFlashcard = d.saveFlashcard !== undefined ? d.saveFlashcard : true

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useEliteDays, ELITE_TAXA, ELITE_MIN_Q } from '@/hooks/useMedals'
 import { Card, CardLabel } from '@/components/ui/Card'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 
 function volumeLevel(count: number) {
@@ -32,7 +32,7 @@ export function Heatmap() {
     const map: Record<string, number> = {}
     sessionStats.forEach(s => { map[s.date] = (map[s.date] ?? 0) + s.total })
 
-    const today = new Date()
+    const today = studyNow()
     const cells: { date: string; count: number; level: number; elite: boolean }[] = []
     for (let i = 364; i >= 0; i--) {
       const d = new Date(today)

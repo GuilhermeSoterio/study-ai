@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import type { DiaryEntry } from '@/types'
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@ function formatDate(date: string) {
 }
 
 function daysSince(date: string) {
-  const diff = Math.floor((Date.now() - new Date(date + 'T12:00:00').getTime()) / 86400000)
+  const diff = Math.floor((studyNow().getTime() - new Date(date + 'T12:00:00').getTime()) / 86400000)
   if (diff === 0) return 'hoje'
   if (diff === 1) return 'ontem'
   return `há ${diff} dias`
@@ -211,7 +211,7 @@ function EntryCard({ entry, onEdit }: { entry: DiaryEntry; onEdit?: () => void }
 // ── Root ──────────────────────────────────────────────────────────────────────
 
 const yesterday = () => {
-  const d = new Date()
+  const d = studyNow()
   d.setDate(d.getDate() - 1)
   return localDate(d)
 }
@@ -275,7 +275,7 @@ export function Diario() {
   const streak = useMemo(() => {
     const set = new Set(entries.map(e => e.date))
     let s = 0
-    const d = new Date()
+    const d = studyNow()
     while (true) {
       const key = localDate(d)
       if (!set.has(key)) break
@@ -375,7 +375,7 @@ export function Diario() {
                 type="date"
                 value={retroDate}
                 max={yesterday()}
-                min={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return localDate(d) })()}
+                min={(() => { const d = studyNow(); d.setFullYear(d.getFullYear() - 1); return localDate(d) })()}
                 onChange={e => setRetroDate(e.target.value)}
                 className="text-[12px] bg-surface2 border border-border rounded-sm px-2.5 py-1 text-text outline-none focus:border-accent"
                 style={{ colorScheme: 'dark' }}

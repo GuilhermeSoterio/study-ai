@@ -2,6 +2,14 @@
 console.log('[StudyBI] extensão ativa em', location.href);
 // Detecta respostas e envia para o Supabase do StudyBI
 
+// Dia de estudo: vira às 4h da manhã (igual ao app). Questões feitas de
+// madrugada contam para o dia anterior.
+const STUDY_DAY_START_HOUR = 4;
+function studyDay() {
+  const d = new Date(Date.now() - STUDY_DAY_START_HOUR * 3600000);
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
 const SESSION_KEY = 'studybi_logged';
 const logged = new Set(JSON.parse(sessionStorage.getItem(SESSION_KEY) || '[]'));
 
@@ -147,8 +155,7 @@ function getUserIdFromToken(token) {
 }
 
 async function logQuestao(data, config) {
-  const now = new Date();
-  const date = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const date = studyDay();
   const body = {
     id:         `qc_q_${data.questionId}_${Date.now()}`,
     user_id:    getUserIdFromToken(config.accessToken),
@@ -182,8 +189,7 @@ async function logQuestion(data) {
     return;
   }
 
-  const now = new Date();
-  const date = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const date = studyDay();
   const id = `qc_${data.questionId}_${Date.now()}`;
 
   const body = {
@@ -220,7 +226,7 @@ async function logQuestion(data) {
     logQuestao(data, config);
 
     chrome.storage.local.get(['todayDate', 'todayCount'], d => {
-      const _t = new Date(); const today = `${_t.getFullYear()}-${String(_t.getMonth()+1).padStart(2,'0')}-${String(_t.getDate()).padStart(2,'0')}`;
+      const today = studyDay();
       const count = d.todayDate === today ? (d.todayCount || 0) + 1 : 1;
       chrome.storage.local.set({ todayDate: today, todayCount: count });
     });

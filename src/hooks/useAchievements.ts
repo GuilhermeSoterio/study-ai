@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { computeEliteDays } from './useMedals'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 import type { SessionStat } from '@/types'
 
@@ -158,7 +158,7 @@ export const SESSOES_TIERS: VolumeTier[] = [
 // ── Streak helper ─────────────────────────────────────────────────────────────
 
 // asOf: dia de referência da sequência atual (padrão: hoje)
-function computeStreak(dates: Set<string>, asOf: Date = new Date()): { current: number; best: number } {
+function computeStreak(dates: Set<string>, asOf: Date = studyNow()): { current: number; best: number } {
   const sorted = [...dates].sort()
   if (sorted.length === 0) return { current: 0, best: 0 }
 
@@ -186,7 +186,7 @@ function computeStreak(dates: Set<string>, asOf: Date = new Date()): { current: 
 
 /** Calcula as conquistas a partir das sessões (função pura — usada também no resumo diário). */
 export function computeAchievements(
-  sessionStats: SessionStat[], asOf: Date = new Date(),
+  sessionStats: SessionStat[], asOf: Date = studyNow(),
 ): { achievements: Achievement[]; stats: ComputedStats } {
   let totalQ = 0, totalCorrect = 0
   const dates  = new Set<string>()

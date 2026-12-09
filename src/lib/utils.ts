@@ -40,7 +40,18 @@ export async function copyToClipboard(text: string): Promise<boolean> {
 }
 
 // Returns 'YYYY-MM-DD' in local time (avoids UTC-offset bugs with toISOString)
-export function localDate(d: Date = new Date()): string {
+// ── Dia de estudo ────────────────────────────────────────────────────────────
+// O dia de estudo vira às 4h da manhã, não à meia-noite: quem estuda de
+// madrugada continua contando para o dia anterior (meta, sequência, resumo).
+export const STUDY_DAY_START_HOUR = 4
+
+/** "Agora" deslocado para o dia de estudo: use no lugar de new Date() ao calcular dias. */
+export function studyNow(): Date {
+  return new Date(Date.now() - STUDY_DAY_START_HOUR * 3600000)
+}
+
+/** YYYY-MM-DD local. Sem argumento, devolve o dia de estudo atual. */
+export function localDate(d: Date = studyNow()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 

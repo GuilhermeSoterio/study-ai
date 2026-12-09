@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useScopedSessionStats } from '@/lib/seasonScope'
 import { computeAchievements, type Achievement } from './useAchievements'
 import { computeMedals, MEDAL_DEFS, ELITE_TAXA, ELITE_MIN_Q, type MedalDef } from './useMedals'
@@ -59,12 +59,13 @@ function sum(list: SessionStat[]) {
 const pct = (c: number, t: number) => (t > 0 ? Math.round((c / t) * 100) : 0)
 
 export function useDailyRecap(): DailyRecap | null {
-  const sessionStats = useScopedSessionStats()
+  const sessionStats = useScopedSessionStats()            // temporada atual
+  const allStats     = useStore(s => s.sessionStats)       // histórico completo
   const statsResets  = useStore(s => s.statsResets)
   const config       = useStore(s => s.config)
 
   return useMemo(() => {
-    const yDate = new Date()
+    const yDate = studyNow()
     yDate.setDate(yDate.getDate() - 1)
     const y = localDate(yDate)
     const dbDate = new Date(yDate)
@@ -79,12 +80,13 @@ export function useDailyRecap(): DailyRecap | null {
     const { total: questions, correct } = sum(yday)
     const acc = pct(correct, questions)
 
-    // Média dos 7 dias anteriores (só dias em que houve estudo)
+    // Média dos 7 dias anteriores (só dias em que houve estudo) — histórico
+    // completo: a semana não recomeça quando a temporada muda.
     const weekStart = new Date(yDate)
     weekStart.setDate(weekStart.getDate() - 7)
     const ws = localDate(weekStart)
     const perDay = new Map<string, number>()
-    for (const s of before) if (s.date >= ws) perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.total)
+    for (const s of allStats) if (s.date >= ws && s.date < y) perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.total)
     const avgQ = perDay.size > 0
       ? Math.round([...perDay.values()].reduce((a, b) => a + b, 0) / perDay.size)
       : null
@@ -97,8 +99,11 @@ export function useDailyRecap(): DailyRecap | null {
     const achAfter  = computeAchievements(upto, yDate)
     const unlockedBefore = new Set(achBefore.achievements.filter(a => a.unlocked).map(a => a.id))
     const newAchievements = achAfter.achievements.filter(a => a.unlocked && !unlockedBefore.has(a.id))
-    const streak = achAfter.stats.currentStreak
-    const isStreakRecord = streak >= 2 && streak > achBefore.stats.bestStreak
+    // Sequência é hábito: conta o histórico completo, não só a temporada
+    const streakAfter  = computeAchievements(allStats.filter(s => s.date <= y), yDate).stats
+    const streakBefore = computeAchievements(allStats.filter(s => s.date < y), dbDate).stats
+    const streak = streakAfter.currentStreak
+    const isStreakRecord = streak >= 2 && streak > streakBefore.bestStreak
 
     // Medalhas por matéria
     const tierOf = (m: MedalDef) => MEDAL_DEFS.indexOf(m)
@@ -159,5 +164,5 @@ export function useDailyRecap(): DailyRecap | null {
       goalPct: goalOf(seasonTotal),
       bigGoal,
     }
-  }, [sessionStats, statsResets, config])
+  }, [sessionStats, allStats, statsResets, config])
 }

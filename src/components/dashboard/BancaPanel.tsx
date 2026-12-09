@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Card, CardLabel } from '@/components/ui/Card'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 import { useScopedSessions } from '@/lib/seasonScope'
 
 function pct(a: number, b: number) {
@@ -249,7 +249,7 @@ function Diversificacao() {
   const { items, score } = useMemo(() => {
     const cutoff = period === 0
       ? ''
-      : localDate(new Date(Date.now() - period * 86400000))
+      : localDate(new Date(studyNow().getTime() - period * 86400000))
 
     const map = new Map<string, number>()
     for (const s of sessions) {

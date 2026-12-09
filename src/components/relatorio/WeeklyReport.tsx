@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
 import { useEliteDays, ELITE_TAXA, ELITE_MIN_Q } from '@/hooks/useMedals'
-import { localDate } from '@/lib/utils'
+import { localDate, studyNow } from '@/lib/utils'
 
 // ── Utils ─────────────────────────────────────────────────────────────────────
 
@@ -10,7 +10,7 @@ function pct(a: number, b: number) {
 }
 
 function dateRange(daysAgoStart: number, daysAgoEnd: number): { start: string; end: string } {
-  const today = new Date()
+  const today = studyNow()
   const end   = new Date(today); end.setDate(today.getDate() - daysAgoEnd)
   const start = new Date(today); start.setDate(today.getDate() - daysAgoStart)
   return { start: localDate(start), end: localDate(end) }
@@ -175,7 +175,7 @@ function GoalStrip({ thisWeek: _thisWeek, eliteDates }: {
 }) {
   const config = useStore(s => s.config)
   const days   = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(); d.setDate(d.getDate() - (6 - i))
+    const d = studyNow(); d.setDate(d.getDate() - (6 - i))
     return localDate(d)
   })
 
@@ -322,7 +322,7 @@ export function WeeklyReport() {
 
   // Week number
   const weekNum = useMemo(() => {
-    const d = new Date()
+    const d = studyNow()
     d.setHours(0, 0, 0, 0)
     d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7))
     const jan4 = new Date(d.getFullYear(), 0, 4)
