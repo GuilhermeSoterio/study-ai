@@ -5,6 +5,7 @@ import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
 import { CURRENT_SEASON } from '@/lib/seasons'
 import { currentStreakFrom } from '@/lib/utils'
+import { getDiscIcon } from '@/lib/discIcon'
 
 interface RankingEntry {
   user_id:         string
@@ -25,6 +26,32 @@ export function rankFromTotal(total: number, bigGoal: number) {
   return { ...r, pct }
 }
 
+interface ExtrasRow {
+  user_id:       string
+  study_days:    string[] | null
+  top_disc:      string | null
+  top_mat:       string | null
+  top_mat_total: number | null
+}
+type TopMat = { disc: string; mat: string; total: number }
+
+const toTopMap = (rows: ExtrasRow[]) => new Map<string, TopMat>(
+  rows.filter(r => r.top_mat).map(r => [r.user_id, { disc: r.top_disc ?? '', mat: r.top_mat!, total: Number(r.top_mat_total ?? 0) }]),
+)
+
+// Chama animada: tamanho/brilho crescem com a sequência
+function StreakFlame({ streak }: { streak: number }) {
+  if (streak <= 0) return null
+  const tier = streak >= 14 ? 3 : streak >= 7 ? 2 : streak >= 3 ? 1 : 0
+  return (
+    <span className={`streak-flame streak-flame-${tier}`} aria-hidden="true">
+      <span className="streak-flame-glow" />
+      <span className="streak-flame-emoji">🔥</span>
+      {tier >= 2 && <><span className="streak-ember streak-ember-a" /><span className="streak-ember streak-ember-b" /></>}
+    </span>
+  )
+}
+
 const POS_ICON  = ['🥇', '🥈', '🥉']
 const POS_COLOR = ['#d4a017', '#b0b5bc', '#c8832a']
 
@@ -41,6 +68,8 @@ export function Leaderboard() {
   const [geral,       setGeral]       = useState<RankingEntry[]>([])
   const [season,      setSeason]      = useState<RankingEntry[]>([])
   const [studyDays,   setStudyDays]   = useState<Map<string, string[]> | null>(null)
+  const [topGeral,    setTopGeral]    = useState<Map<string, TopMat>>(new Map())
+  const [topSeason,   setTopSeason]   = useState<Map<string, TopMat>>(new Map())
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -51,15 +80,17 @@ export function Leaderboard() {
   async function loadRanking() {
     setLoading(true)
     setError(null)
-    const [g, t, d] = await Promise.all([
+    const [g, t, xg, xs] = await Promise.all([
       supabase.rpc('get_ranking'),
       SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
-      supabase.rpc('get_ranking_days'),
+      supabase.rpc('get_ranking_extras', { p_since: null }),
+      SEASON_START ? supabase.rpc('get_ranking_extras', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
     ])
-    // Sem a função ainda (SQL não aplicado): o ranking funciona, só sem sequência/dias
-    setStudyDays(d.error ? null : new Map(
-      ((d.data ?? []) as { user_id: string; study_days: string[] }[]).map(r => [r.user_id, r.study_days ?? []]),
-    ))
+    // Sem a função ainda (SQL não aplicado): o ranking funciona, só sem sequência/dias/selo
+    const rowsG = (xg.error ? [] : (xg.data ?? [])) as ExtrasRow[]
+    setStudyDays(xg.error ? null : new Map(rowsG.map(r => [r.user_id, r.study_days ?? []])))
+    setTopGeral(toTopMap(rowsG))
+    setTopSeason(toTopMap((xs.error ? [] : (xs.data ?? [])) as ExtrasRow[]))
     if (g.error) {
       setError('Função get_ranking não encontrada. Execute o SQL de migração no Supabase.')
     } else {
@@ -282,6 +313,24 @@ export function Leaderboard() {
                     {rank.insig} {rank.name}
                     <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta</span>
                   </div>
+                  {(() => {
+                    const top = (mode === 'season' ? topSeason : topGeral).get(entry.user_id)
+                    if (!top) return null
+                    return (
+                      <div
+                        className="inline-flex items-center gap-1.5 mt-1.5 max-w-full rounded-full pl-1 pr-2.5 py-0.5 text-[11px] font-bold"
+                        style={{ background: 'rgba(212,160,23,0.10)', border: '1px solid rgba(212,160,23,0.35)', color: '#b8860b' }}
+                        title={`Matéria com mais questões${mode === 'season' ? ' na temporada' : ''}: ${top.mat} (${top.disc}) · ${top.total} questões`}
+                      >
+                        <span className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] shrink-0"
+                          style={{ background: 'rgba(212,160,23,0.18)' }}>
+                          {getDiscIcon(top.disc)}
+                        </span>
+                        <span className="truncate">{top.mat}</span>
+                        <span className="font-semibold opacity-70 shrink-0 tabular-nums">· {top.total}q</span>
+                      </div>
+                    )
+                  })()}
                 </div>
 
                 {/* Stats: volume + constância (sem taxa de acerto) */}
@@ -297,10 +346,10 @@ export function Leaderboard() {
                     return (
                       <div title={`${c.streak} dia(s) seguido(s) · ${c.days} dia(s) estudado(s)${mode === 'season' ? ' na temporada' : ''}`}>
                         <div
-                          className="text-[20px] font-black tabular-nums leading-none"
+                          className="text-[20px] font-black tabular-nums leading-none inline-flex items-center justify-end gap-1"
                           style={{ color: c.streak > 0 ? '#e8833a' : 'rgb(var(--color-dim))' }}
                         >
-                          {c.streak > 0 ? '🔥' : ''}{c.streak}
+                          <StreakFlame streak={c.streak} />{c.streak}
                         </div>
                         <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
                           {c.streak === 1 ? 'dia seguido' : 'dias seguidos'}

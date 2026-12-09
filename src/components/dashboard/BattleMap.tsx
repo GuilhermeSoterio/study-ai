@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { ProtocoloLimpeza, type PurgeTarget } from './ProtocoloLimpeza'
 import { SEASONS, CURRENT_SEASON, seasonRange, inSeason, type Season } from '@/lib/seasons'
+import { getDiscIcon } from '@/lib/discIcon'
 
 function fmtBaseline(date: string) {
   const [, m, d] = date.split('-')
@@ -91,53 +92,6 @@ function kintsugiZone(taxa: number) {
     boxShadow:   undefined,
     accentColor: 'rgba(130,120,155,0.80)',
   }
-}
-
-// ── Ícones por disciplina ─────────────────────────────────────────────────────
-
-const DISC_ICON_MAP: [RegExp, string][] = [
-  [/direito.*(admin|adm)/i,      '📋'],
-  [/direito.*(const)/i,          '📜'],
-  [/direito.*(penal|crim)/i,     '🔒'],
-  [/direito.*(civil)/i,          '📄'],
-  [/direito.*(process)/i,        '📑'],
-  [/direito.*(trab)/i,           '📋'],
-  [/direito/i,                   '📋'],
-  [/portugu|língua|redaç/i,      '📖'],
-  [/matem|aritm|álgebr/i,        '🔢'],
-  [/raciocín|lógic/i,            '🎯'],
-  [/informat|\bti\b|tecnologia/i,'💻'],
-  [/contab/i,                    '📊'],
-  [/econom/i,                    '📈'],
-  [/estat/i,                     '📉'],
-  [/atualid|contempor/i,         '📰'],
-  [/histór|histor/i,             '📅'],
-  [/geograf/i,                   '🗺️'],
-  [/inglês|ingles/i,             '📝'],
-  [/espanhol/i,                  '📝'],
-  [/audit/i,                     '🔍'],
-  [/legisl/i,                    '📋'],
-  [/ética|etica/i,               '📋'],
-  [/segurança|seguranca/i,       '🔐'],
-  [/financ|fiscal|tribut/i,      '💰'],
-  [/biolog/i,                    '🔬'],
-  [/quím|quim/i,                 '🧪'],
-  [/físic|fisic/i,               '⚡'],
-  [/saúde|saude/i,               '🏥'],
-  [/ambi|ecolog/i,               '🌿'],
-  [/psicolog/i,                  '🧠'],
-  [/sociol/i,                    '👥'],
-  [/filosof/i,                   '💭'],
-  [/arquiv/i,                    '🗂️'],
-  [/gestão|gestao|admin/i,       '📋'],
-  [/fonét|fonet|língua/i,        '📢'],
-]
-
-function getDiscIcon(disc: string): string {
-  for (const [re, icon] of DISC_ICON_MAP) {
-    if (re.test(disc)) return icon
-  }
-  return '📌'
 }
 
 // ── Data ──────────────────────────────────────────────────────────────────────
