@@ -413,13 +413,25 @@ export function Leaderboard() {
                 : 'Competição geral entre todos os usuários'}
           </div>
         </div>
-        <button
-          onClick={loadRanking}
-          disabled={loading}
-          className="text-[11px] text-muted hover:text-text border border-border rounded-sm px-3 py-1.5 transition-colors disabled:opacity-40"
-        >
-          {loading ? 'Atualizando…' : 'Atualizar'}
-        </button>
+        <div className="flex items-center gap-2">
+          {weeklyRows && !loading && (
+            <button
+              onClick={() => document.getElementById('titulos-semana')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="text-[11px] font-bold border rounded-sm px-3 py-1.5 transition-colors hover:brightness-110"
+              style={{ color: '#b8860b', borderColor: 'rgba(212,160,23,0.45)', background: 'rgba(212,160,23,0.08)' }}
+              title="Ver os títulos da semana"
+            >
+              🏅 Títulos da semana ↓
+            </button>
+          )}
+          <button
+            onClick={loadRanking}
+            disabled={loading}
+            className="text-[11px] text-muted hover:text-text border border-border rounded-sm px-3 py-1.5 transition-colors disabled:opacity-40"
+          >
+            {loading ? 'Atualizando…' : 'Atualizar'}
+          </button>
+        </div>
       </div>
 
       {/* Módulo: temporada atual x geral */}
@@ -437,17 +449,6 @@ export function Leaderboard() {
             </button>
           ))}
         </div>
-      )}
-
-      {/* Títulos da semana */}
-      {weeklyRows && !loading && (
-        <WeeklyTitlesCard
-          last={{ monday: wb.last, winners: titlesLast }}
-          current={{ monday: wb.current, winners: titlesCurrent }}
-          people={people}
-          myId={userId}
-          onOpen={uid => navigate(`/perfil/${uid}`)}
-        />
       )}
 
       {/* Filtro por disciplina */}
@@ -691,6 +692,19 @@ export function Leaderboard() {
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
           {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
+        </div>
+      )}
+
+      {/* Títulos da semana — abaixo do ranking; os selos já aparecem em cada pessoa */}
+      {weeklyRows && !loading && (
+        <div id="titulos-semana" className="scroll-mt-4 pt-2">
+          <WeeklyTitlesCard
+            last={{ monday: wb.last, winners: titlesLast }}
+            current={{ monday: wb.current, winners: titlesCurrent }}
+            people={people}
+            myId={userId}
+            onOpen={uid => navigate(`/perfil/${uid}`)}
+          />
         </div>
       )}
 

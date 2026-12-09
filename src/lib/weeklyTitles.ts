@@ -5,7 +5,7 @@
 
 import { localDate, studyNow } from './utils'
 
-export type TitleId = 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'coruja'
+export type TitleId = 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'coruja' | 'madrugador'
 
 export interface TitleDef {
   id:    TitleId
@@ -28,6 +28,8 @@ export const TITLE_DEFS: TitleDef[] = [
     color: '#2b7bb9', bg: 'rgba(43,123,185,0.12)',  unit: v => `${v} disciplinas` },
   { id: 'coruja',        icon: '🦉', label: 'Coruja',       desc: 'Mais questões entre 22h e 4h (mín. 5)',
     color: '#5b5f97', bg: 'rgba(91,95,151,0.14)',   unit: v => `${v} questões na madrugada` },
+  { id: 'madrugador',    icon: '🐓', label: 'Madrugador',   desc: 'Mais questões entre 5h e 9h (mín. 5)',
+    color: '#c27c0e', bg: 'rgba(240,170,40,0.14)',  unit: v => `${v} questões cedinho` },
 ]
 
 export interface WeeklyRow {
@@ -37,6 +39,7 @@ export interface WeeklyRow {
   conceitos:  number
   discs:      number
   night_q:    number
+  morning_q?: number
 }
 
 export interface TitleWinner {
@@ -114,6 +117,7 @@ export function computeWeeklyTitles(
       }
       case 'explorador': return (w?.discs ?? 0) >= 2 ? Number(w!.discs) : 0
       case 'coruja':     return (w?.night_q ?? 0) >= 5 ? Number(w!.night_q) : 0
+      case 'madrugador': return Number(w?.morning_q ?? 0) >= 5 ? Number(w!.morning_q) : 0
     }
   }
 

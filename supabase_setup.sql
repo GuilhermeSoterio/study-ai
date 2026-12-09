@@ -337,16 +337,19 @@ AS $func$
 $func$;
 
 -- TÍTULOS DA SEMANA: números de cada usuário por semana (segunda a domingo)
--- desde p_start: questões, conceitos, disciplinas distintas e questões feitas
--- entre 22h e 4h (horário de Brasília). Os títulos são calculados no app.
-CREATE OR REPLACE FUNCTION get_weekly_stats(p_start TEXT)
+-- desde p_start: questões, conceitos, disciplinas distintas, questões feitas
+-- entre 22h e 4h (Coruja) e entre 5h e 9h (Madrugador), horário de Brasília.
+-- Os títulos são calculados no app.
+DROP FUNCTION IF EXISTS get_weekly_stats(TEXT);
+CREATE FUNCTION get_weekly_stats(p_start TEXT)
 RETURNS TABLE (
   user_id    UUID,
   week_start TEXT,
   questions  BIGINT,
   conceitos  BIGINT,
   discs      BIGINT,
-  night_q    BIGINT
+  night_q    BIGINT,
+  morning_q  BIGINT
 )
 LANGUAGE SQL
 SECURITY DEFINER
@@ -359,7 +362,9 @@ AS $func$
            COUNT(DISTINCT lower(trim(s.disc)))::BIGINT AS discs,
            SUM(CASE WHEN EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') >= 22
                      OR EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') < 4
-                    THEN s.total ELSE 0 END)::BIGINT AS night_q
+                    THEN s.total ELSE 0 END)::BIGINT AS night_q,
+           SUM(CASE WHEN EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') BETWEEN 5 AND 8
+                    THEN s.total ELSE 0 END)::BIGINT AS morning_q
     FROM sessions s
     WHERE s.total > 0 AND s.date >= p_start
     GROUP BY 1, 2
@@ -374,7 +379,7 @@ AS $func$
   )
   SELECT COALESCE(s.user_id, c.user_id), COALESCE(s.wk, c.wk),
          COALESCE(s.questions, 0), COALESCE(c.conceitos, 0),
-         COALESCE(s.discs, 0), COALESCE(s.night_q, 0)
+         COALESCE(s.discs, 0), COALESCE(s.night_q, 0), COALESCE(s.morning_q, 0)
   FROM s FULL OUTER JOIN c ON c.user_id = s.user_id AND c.wk = s.wk;
 $func$;
 
