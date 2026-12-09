@@ -253,17 +253,19 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
   node: MatNode; isHot: boolean; showReset: boolean; onPurge: () => void; onReset: () => void
 }) {
   const [hover, setHover] = useState(false)
-  const size  = Math.max(56, Math.round(Math.sqrt(node.total) * 9))
+  // Volume define a largura-base e o quanto o bloco cresce; o texto sempre quebra
+  // em linhas (nunca é cortado), então o bloco tem largura mínima legível.
+  const basis = Math.min(220, Math.max(128, Math.round(96 + Math.sqrt(node.total) * 6)))
+  const grow  = Math.max(1, Math.round(Math.sqrt(node.total)))
   const ks    = kintsugiBlock(node.taxa, isHot)
   const shine = node.taxa >= 85 && !isHot
 
   return (
     <div
-      className={`relative cursor-default rounded-sm transition-transform hover:scale-[1.07]${shine ? ' kintsugi-shine' : ''}`}
+      className={`relative cursor-default rounded-sm transition-transform hover:scale-[1.03]${shine ? ' kintsugi-shine' : ''}`}
       style={{
-        width:       size,
-        height:      size,
-        flexShrink:  0,
+        flex:        `${grow} 1 ${basis}px`,
+        minHeight:   68,
         background:  ks.bg,
         border:      `1.5px solid ${ks.bdrColor}`,
         boxShadow:   ks.glow,
@@ -273,18 +275,27 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
       onMouseLeave={() => setHover(false)}
     >
       {/* Conteúdo */}
-      <div className="absolute inset-0 p-1 flex flex-col justify-between overflow-hidden">
+      <div className="h-full min-h-[68px] px-2.5 py-2 flex flex-col justify-between gap-1.5">
         <div
-          className="text-[9px] font-bold leading-tight line-clamp-2"
-          style={{ color: ks.subTextColor }}
+          className="text-[12px] font-bold leading-snug break-words hyphens-auto"
+          style={{ color: ks.textColor }}
+          lang="pt-BR"
         >
           {node.mat}
         </div>
-        <div
-          className="text-[13px] font-black tabular-nums leading-none"
-          style={{ color: ks.textColor }}
-        >
-          {node.taxa}%
+        <div className="flex items-baseline justify-between gap-2">
+          <span
+            className="text-[16px] font-black tabular-nums leading-none"
+            style={{ color: ks.textColor }}
+          >
+            {node.taxa}%
+          </span>
+          <span
+            className="text-[10px] font-semibold tabular-nums leading-none"
+            style={{ color: ks.subTextColor }}
+          >
+            {node.total}q
+          </span>
         </div>
       </div>
 
@@ -338,9 +349,9 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
 
       {/* Tooltip */}
       {hover && (
-        <div className="absolute bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2 z-50 pointer-events-none whitespace-nowrap">
+        <div className="absolute bottom-[calc(100%+6px)] left-1/2 -translate-x-1/2 z-50 pointer-events-none w-max max-w-[min(260px,80vw)]">
           <div
-            className="text-[11px] font-semibold rounded px-2.5 py-1.5 shadow-lg leading-snug"
+            className="text-[11px] font-semibold rounded px-2.5 py-1.5 shadow-lg leading-snug break-words"
             style={{ background: '#1c1a2a', border: '1px solid rgba(212,160,23,0.35)', color: 'rgba(238,228,208,0.95)' }}
           >
             <div className="font-black" style={{ color: ks.bdrColor }}>{node.mat}</div>
@@ -382,18 +393,18 @@ function DiscZoneCard({ zone, hotMat, showReset, onPurge, onReset }: {
       }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0 flex items-center gap-1.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex items-start gap-2">
           <div
-            className="w-[26px] h-[26px] rounded-md flex items-center justify-center text-[13px] leading-none select-none shrink-0"
+            className="w-[28px] h-[28px] rounded-md flex items-center justify-center text-[13px] leading-none select-none shrink-0"
             style={{ background: `rgba(212,160,23,0.10)`, border: `1px solid rgba(212,160,23,0.25)` }}
             title={zone.disc}
           >
             {icon}
           </div>
           <div className="min-w-0">
-            <div className="text-[12px] font-black text-text truncate">{zone.disc}</div>
-            <div className="text-[10px] font-semibold" style={{ color: kz.accentColor }}>
+            <div className="text-[13px] font-black text-text leading-snug break-words">{zone.disc}</div>
+            <div className="text-[11px] font-semibold" style={{ color: kz.accentColor }}>
               {lbl.label} · {zone.total}q
             </div>
           </div>
@@ -407,7 +418,7 @@ function DiscZoneCard({ zone, hotMat, showReset, onPurge, onReset }: {
       </div>
 
       {/* Mat blocks */}
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {zone.mats.map(m => (
           <MatBlock
             key={m.mat}
@@ -589,7 +600,7 @@ export function BattleMap() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3">
             {zones.map(z => (
               <DiscZoneCard
                 key={z.disc}
