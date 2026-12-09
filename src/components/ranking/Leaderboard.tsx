@@ -221,7 +221,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                         </button>
                       ))}
                     </div>
-                    <div className="text-[11px] text-muted leading-snug">{w.def.unit(w.value)}</div>
+                    <div className="text-[11px] text-muted leading-snug">{w.def.unit(w.value)}{w.detail ? ` de ${w.detail}` : ''}</div>
                   </>
                 )}
               </div>

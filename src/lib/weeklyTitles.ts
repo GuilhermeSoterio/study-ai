@@ -1,11 +1,11 @@
 // Títulos da semana: prêmios automáticos para quem se destacou em critérios
-// diferentes (constância, conceitos, evolução, variedade, madrugada).
+// diferentes (constância, conceitos, evolução, variedade, foco, madrugada, maratona).
 // A semana vai de segunda a domingo (dia de estudo, virando às 4h).
 // Os títulos de uma semana são entregues quando ela termina (no domingo à noite).
 
 import { localDate, studyNow } from './utils'
 
-export type TitleId = 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'coruja' | 'madrugador'
+export type TitleId = 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'especialista' | 'coruja' | 'maratonista'
 
 export interface TitleDef {
   id:    TitleId
@@ -26,10 +26,12 @@ export const TITLE_DEFS: TitleDef[] = [
     color: '#2f8f6a', bg: 'rgba(47,143,106,0.12)',  unit: v => `+${v}% de questões` },
   { id: 'explorador',    icon: '🗺️', label: 'Explorador',   desc: 'Mais disciplinas estudadas (mín. 2)',
     color: '#2b7bb9', bg: 'rgba(43,123,185,0.12)',  unit: v => `${v} disciplinas` },
+  { id: 'especialista',  icon: '🎯', label: 'Especialista', desc: 'Mais questões numa única disciplina (mín. 20)',
+    color: '#b23a48', bg: 'rgba(178,58,72,0.10)',   unit: v => `${v} questões` },
   { id: 'coruja',        icon: '🦉', label: 'Coruja',       desc: 'Mais questões entre 22h e 4h (mín. 5)',
     color: '#5b5f97', bg: 'rgba(91,95,151,0.14)',   unit: v => `${v} questões na madrugada` },
-  { id: 'madrugador',    icon: '🐓', label: 'Madrugador',   desc: 'Mais questões entre 5h e 9h (mín. 5)',
-    color: '#c27c0e', bg: 'rgba(240,170,40,0.14)',  unit: v => `${v} questões cedinho` },
+  { id: 'maratonista',   icon: '⚡', label: 'Maratonista',  desc: 'Mais questões num único dia (mín. 20)',
+    color: '#c27c0e', bg: 'rgba(240,170,40,0.14)',  unit: v => `${v} questões num dia` },
 ]
 
 export interface WeeklyRow {
@@ -39,13 +41,16 @@ export interface WeeklyRow {
   conceitos:  number
   discs:      number
   night_q:    number
-  morning_q?: number
+  best_day_q?: number         // maior número de questões num único dia da semana
+  top_disc?:   string | null  // disciplina com mais questões na semana
+  top_disc_q?: number
 }
 
 export interface TitleWinner {
   def:     TitleDef
   userIds: string[]    // empate no topo divide o título
   value:   number
+  detail?: string      // complemento (ex.: disciplina do Especialista)
 }
 
 const addDays = (date: string, n: number) => {
@@ -116,8 +121,9 @@ export function computeWeeklyTitles(
         return Math.round(((q - p) / Math.max(p, 10)) * 100)
       }
       case 'explorador': return (w?.discs ?? 0) >= 2 ? Number(w!.discs) : 0
-      case 'coruja':     return (w?.night_q ?? 0) >= 5 ? Number(w!.night_q) : 0
-      case 'madrugador': return Number(w?.morning_q ?? 0) >= 5 ? Number(w!.morning_q) : 0
+      case 'especialista': return Number(w?.top_disc_q ?? 0) >= 20 ? Number(w!.top_disc_q) : 0
+      case 'coruja':       return (w?.night_q ?? 0) >= 5 ? Number(w!.night_q) : 0
+      case 'maratonista':  return Number(w?.best_day_q ?? 0) >= 20 ? Number(w!.best_day_q) : 0
     }
   }
 
@@ -132,6 +138,7 @@ export function computeWeeklyTitles(
       if (v > best || (v === best && q > bestQ)) { best = v; bestQ = q; ids = [uid] }
       else if (v === best && q === bestQ) ids.push(uid)
     }
-    return { def, userIds: ids, value: best }
+    const detail = def.id === 'especialista' && ids.length === 1 ? week.get(ids[0])?.top_disc ?? undefined : undefined
+    return { def, userIds: ids, value: best, detail }
   })
 }

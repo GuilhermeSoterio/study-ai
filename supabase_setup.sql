@@ -337,9 +337,9 @@ AS $func$
 $func$;
 
 -- TÍTULOS DA SEMANA: números de cada usuário por semana (segunda a domingo)
--- desde p_start: questões, conceitos, disciplinas distintas, questões feitas
--- entre 22h e 4h (Coruja) e entre 5h e 9h (Madrugador), horário de Brasília.
--- Os títulos são calculados no app.
+-- desde p_start: questões, conceitos, disciplinas distintas, questões entre 22h
+-- e 4h (Coruja), maior dia (Maratonista) e disciplina com mais questões
+-- (Especialista). Os títulos são calculados no app.
 DROP FUNCTION IF EXISTS get_weekly_stats(TEXT);
 CREATE FUNCTION get_weekly_stats(p_start TEXT)
 RETURNS TABLE (
@@ -349,25 +349,44 @@ RETURNS TABLE (
   conceitos  BIGINT,
   discs      BIGINT,
   night_q    BIGINT,
-  morning_q  BIGINT
+  best_day_q BIGINT,
+  top_disc   TEXT,
+  top_disc_q BIGINT
 )
 LANGUAGE SQL
 SECURITY DEFINER
 SET search_path = public
 AS $func$
-  WITH s AS (
-    SELECT s.user_id,
+  WITH base AS (
+    SELECT s.user_id, s.date, trim(s.disc) AS disc, s.total,
            to_char(date_trunc('week', s.date::date), 'YYYY-MM-DD') AS wk,
-           SUM(s.total)::BIGINT AS questions,
-           COUNT(DISTINCT lower(trim(s.disc)))::BIGINT AS discs,
-           SUM(CASE WHEN EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') >= 22
-                     OR EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') < 4
-                    THEN s.total ELSE 0 END)::BIGINT AS night_q,
-           SUM(CASE WHEN EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') BETWEEN 5 AND 8
-                    THEN s.total ELSE 0 END)::BIGINT AS morning_q
+           EXTRACT(HOUR FROM to_timestamp(s.ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo') AS hr
     FROM sessions s
     WHERE s.total > 0 AND s.date >= p_start
-    GROUP BY 1, 2
+  ),
+  agg AS (
+    SELECT user_id, wk,
+           SUM(total)::BIGINT AS questions,
+           COUNT(DISTINCT lower(disc))::BIGINT AS discs,
+           SUM(CASE WHEN hr >= 22 OR hr < 4 THEN total ELSE 0 END)::BIGINT AS night_q
+    FROM base GROUP BY user_id, wk
+  ),
+  dmax AS (
+    SELECT user_id, wk, MAX(t)::BIGINT AS best_day_q
+    FROM (SELECT user_id, wk, date, SUM(total) AS t FROM base GROUP BY user_id, wk, date) x
+    GROUP BY user_id, wk
+  ),
+  dtop AS (
+    SELECT DISTINCT ON (user_id, wk) user_id, wk, disc AS top_disc, t AS top_disc_q
+    FROM (SELECT user_id, wk, MIN(disc) AS disc, SUM(total)::BIGINT AS t
+          FROM base GROUP BY user_id, wk, lower(disc)) y
+    ORDER BY user_id, wk, t DESC, disc
+  ),
+  s AS (
+    SELECT a.*, d.best_day_q, t.top_disc, t.top_disc_q
+    FROM agg a
+    JOIN dmax d ON d.user_id = a.user_id AND d.wk = a.wk
+    JOIN dtop t ON t.user_id = a.user_id AND t.wk = a.wk
   ),
   c AS (
     SELECT k.user_id,
@@ -379,7 +398,8 @@ AS $func$
   )
   SELECT COALESCE(s.user_id, c.user_id), COALESCE(s.wk, c.wk),
          COALESCE(s.questions, 0), COALESCE(c.conceitos, 0),
-         COALESCE(s.discs, 0), COALESCE(s.night_q, 0), COALESCE(s.morning_q, 0)
+         COALESCE(s.discs, 0), COALESCE(s.night_q, 0),
+         COALESCE(s.best_day_q, 0), s.top_disc, COALESCE(s.top_disc_q, 0)
   FROM s FULL OUTER JOIN c ON c.user_id = s.user_id AND c.wk = s.wk;
 $func$;
 
