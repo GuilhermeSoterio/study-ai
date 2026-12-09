@@ -191,6 +191,9 @@ CREATE POLICY "profiles_update" ON user_profiles FOR UPDATE USING (auth.uid() = 
 -- MIGRATION: adicionar avatar_url se a tabela já existia sem ela
 ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 
+-- MIGRATION: concurso que o usuário estuda (selo ao lado do nome no ranking)
+ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS concurso TEXT;
+
 -- RANKING FUNCTION: agrega stats de todos os usuários (SECURITY DEFINER bypassa RLS)
 -- MIGRATION: execute no SQL Editor do Supabase
 -- Se a função já existe sem avatar_url: DROP FUNCTION get_ranking(); antes de criar.
@@ -569,6 +572,9 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $func$
+DECLARE
+  -- Acertos e erros são pessoais: só voltam quando o perfil é o do próprio usuário.
+  v_me BOOLEAN := auth.uid() = p_user_id;
 BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'not authenticated';
@@ -592,7 +598,7 @@ BEGIN
     'totals', (
       SELECT jsonb_build_object(
         'questions',  COALESCE(SUM(total), 0),
-        'correct',    COALESCE(SUM(correct), 0),
+        'correct',    CASE WHEN v_me THEN COALESCE(SUM(correct), 0) ELSE 0 END,
         'sessions',   COUNT(*),
         'study_days', COUNT(DISTINCT date),
         'first_date', MIN(date),
@@ -601,28 +607,40 @@ BEGIN
       FROM sessions WHERE user_id = p_user_id
     ),
     'daily', (
-      SELECT COALESCE(jsonb_agg(jsonb_build_object('date', d, 'total', t, 'correct', k) ORDER BY d), '[]'::jsonb)
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('date', d, 'total', t, 'correct', CASE WHEN v_me THEN k ELSE 0 END) ORDER BY d), '[]'::jsonb)
       FROM (SELECT date AS d, SUM(total) AS t, SUM(correct) AS k
             FROM sessions WHERE user_id = p_user_id GROUP BY date) x
     ),
     'by_disc', (
-      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'total', t, 'correct', k) ORDER BY t DESC), '[]'::jsonb)
-      FROM (SELECT disc, SUM(total) AS t, SUM(correct) AS k
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'total', t, 'correct', CASE WHEN v_me THEN k ELSE 0 END,
+                                                   'days', n, 'last_date', l) ORDER BY t DESC), '[]'::jsonb)
+      FROM (SELECT disc, SUM(total) AS t, SUM(correct) AS k, COUNT(DISTINCT date) AS n, MAX(date) AS l
             FROM sessions WHERE user_id = p_user_id GROUP BY disc) x
     ),
     'by_mat', (
-      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'mat', mat, 'total', t, 'correct', k) ORDER BY t DESC), '[]'::jsonb)
-      FROM (SELECT disc, mat, SUM(total) AS t, SUM(correct) AS k
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('disc', disc, 'mat', mat, 'total', t, 'correct', CASE WHEN v_me THEN k ELSE 0 END,
+                                                   'days', n, 'first_date', f, 'last_date', l) ORDER BY t DESC), '[]'::jsonb)
+      FROM (SELECT disc, mat, SUM(total) AS t, SUM(correct) AS k, COUNT(DISTINCT date) AS n, MIN(date) AS f, MAX(date) AS l
             FROM sessions WHERE user_id = p_user_id GROUP BY disc, mat) x
     ),
-    'errors', (
+    -- Questões por hora do dia (horário de Brasília)
+    'by_hour', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('hour', h, 'total', t) ORDER BY h), '[]'::jsonb)
+      FROM (SELECT EXTRACT(HOUR FROM to_timestamp(ts / 1000.0) AT TIME ZONE 'America/Sao_Paulo')::INT AS h,
+                   SUM(total) AS t
+            FROM sessions WHERE user_id = p_user_id AND total > 0 GROUP BY 1) x
+    ),
+    'errors', CASE WHEN v_me THEN (
       SELECT COALESCE(jsonb_agg(jsonb_build_object('type', error_type, 'count', n) ORDER BY n DESC), '[]'::jsonb)
       FROM (SELECT error_type, COUNT(*) AS n
             FROM sessions WHERE user_id = p_user_id AND error_type IS NOT NULL GROUP BY error_type) x
-    ),
+    ) ELSE '[]'::jsonb END,
     'recent', (
       SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.ts DESC), '[]'::jsonb)
-      FROM (SELECT ts, date, disc, mat, total, correct, banca, tema, error_type
+      FROM (SELECT ts, date, disc, mat, total,
+                   CASE WHEN v_me THEN correct ELSE 0 END AS correct,
+                   banca, tema,
+                   CASE WHEN v_me THEN error_type END AS error_type
             FROM sessions WHERE user_id = p_user_id ORDER BY ts DESC LIMIT 50) x
     ),
     'counts', jsonb_build_object(

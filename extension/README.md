@@ -1,6 +1,6 @@
-# Extensão New Age · QConcursos
+# Extensão AkatPosse · QConcursos
 
-Registra automaticamente no New Age as questões respondidas no QConcursos
+Registra automaticamente no AkatPosse as questões respondidas no QConcursos
 (sessões, questões, erros e, opcionalmente, flashcards).
 
 ## Instalar em qualquer máquina
@@ -13,7 +13,7 @@ Registra automaticamente no New Age as questões respondidas no QConcursos
 4. Clique em **Carregar sem compactação** e selecione a pasta extraída
    (a que contém o `manifest.json`).
 5. Fixe o ícone da extensão na barra (ícone de quebra-cabeça → alfinete).
-6. Clique no ícone e entre com o **mesmo e-mail e senha do New Age**.
+6. Clique no ícone e entre com o **mesmo e-mail e senha do AkatPosse**.
 7. Abra uma questão no qconcursos.com e responda: o painel da extensão aparece
    na página e a sessão cai no Histórico como "QConcursos".
 

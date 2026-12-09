@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { ConcursoBadge, useConcursos } from '@/components/ranking/ConcursoBadge'
 import { inSeason, CURRENT_SEASON } from '@/lib/seasons'
 import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
 
@@ -123,6 +124,7 @@ function UserRanking() {
   const userId  = useStore(s => s.userId)
   const navigate = useNavigate()
   const [entries, setEntries] = useState<SidebarRankEntry[]>([])
+  const concursos = useConcursos(userId)
 
   useEffect(() => {
     // Só a temporada atual (não o acumulado geral).
@@ -194,6 +196,7 @@ function UserRanking() {
                   {u.display_name}
                   {isMe && <span className="text-[8px] text-muted font-normal ml-1">você</span>}
                 </div>
+                <ConcursoBadge name={concursos.get(u.user_id)} small />
               </div>
 
               <span

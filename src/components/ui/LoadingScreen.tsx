@@ -33,7 +33,7 @@ export function LoadingScreen() {
         {/* Logo flutuando com glow pulsante */}
         <img
           src={logo}
-          alt="New Age"
+          alt="AkatPosse"
           style={{
             position: 'relative',
             zIndex: 1,
@@ -46,8 +46,8 @@ export function LoadingScreen() {
 
       {/* Nome e subtítulo */}
       <div className="text-center space-y-1" style={{ animation: 'splash-in 0.7s 0.15s ease forwards', opacity: 0 }}>
-        <div className="gradient-text text-2xl font-black tracking-tight">New Age</div>
-        <div className="text-muted text-[12px] tracking-widest uppercase font-semibold">Tribunais TI</div>
+        <div className="gradient-text text-2xl font-black tracking-tight">AkatPosse</div>
+        <div className="text-muted text-[12px] tracking-widest uppercase font-semibold">Rumo à posse</div>
       </div>
     </div>
   )

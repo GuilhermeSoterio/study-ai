@@ -20,8 +20,8 @@ export interface TitleDef {
 export const TITLE_DEFS: TitleDef[] = [
   { id: 'inabalavel',    icon: '🔥', label: 'Inabalável',   desc: 'Maior sequência de dias (mín. 3)',
     color: '#d9541e', bg: 'rgba(232,131,58,0.12)',  unit: v => `${v} dia${v !== 1 ? 's' : ''} seguido${v !== 1 ? 's' : ''}` },
-  { id: 'bibliotecario', icon: '📚', label: 'Bibliotecário', desc: 'Mais conceitos criados (mín. 3)',
-    color: '#7c5cd6', bg: 'rgba(124,92,214,0.12)',  unit: v => `${v} conceito${v !== 1 ? 's' : ''}` },
+  { id: 'bibliotecario', icon: '📚', label: 'Bibliotecário', desc: 'Mais flashcards criados (mín. 3)',
+    color: '#7c5cd6', bg: 'rgba(124,92,214,0.12)',  unit: v => `${v} flashcard${v !== 1 ? 's' : ''}` },
   { id: 'arrancada',     icon: '🚀', label: 'Arrancada',    desc: 'Maior crescimento vs. a própria semana anterior (mín. 20q)',
     color: '#2f8f6a', bg: 'rgba(47,143,106,0.12)',  unit: v => `+${v}% de questões` },
   { id: 'explorador',    icon: '🗺️', label: 'Explorador',   desc: 'Mais disciplinas estudadas (mín. 2)',

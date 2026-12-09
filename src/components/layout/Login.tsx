@@ -28,7 +28,7 @@ export function Login() {
         <div className="text-center flex flex-col items-center gap-3">
           <img
             src={logo}
-            alt="New Age"
+            alt="AkatPosse"
             style={{
               width: 80,
               height: 'auto',
@@ -36,8 +36,8 @@ export function Login() {
             }}
           />
           <div>
-            <div className="gradient-text text-3xl font-black mb-0.5">New Age</div>
-            <div className="text-muted text-sm">Tribunais TI</div>
+            <div className="gradient-text text-3xl font-black mb-0.5">AkatPosse</div>
+            <div className="text-muted text-sm">Um novo amanhecer rumo à posse</div>
           </div>
         </div>
 

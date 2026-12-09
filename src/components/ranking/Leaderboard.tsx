@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { ConcursoBadge, useConcursos } from './ConcursoBadge'
 import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
 import { CURRENT_SEASON } from '@/lib/seasons'
@@ -250,6 +251,7 @@ export function Leaderboard() {
 
   const [mode,        setMode]        = useState<Mode>(SEASON_START ? 'season' : 'geral')
   const [geral,       setGeral]       = useState<RankingEntry[]>([])
+  const concursos = useConcursos(userId)
   const [season,      setSeason]      = useState<RankingEntry[]>([])
   const [studyDays,   setStudyDays]   = useState<Map<string, string[]> | null>(null)
   const [discGeral,   setDiscGeral]   = useState<DiscIndex>(EMPTY_INDEX)
@@ -578,6 +580,7 @@ export function Leaderboard() {
                         {entry.display_name}
                         {isMe && <span className="font-normal text-muted text-[11px] ml-1">(você)</span>}
                       </span>
+                      <ConcursoBadge name={concursos.get(entry.user_id)} />
                       {isMe && (
                         <button
                           onClick={e => { e.stopPropagation(); setNameValue(entry.display_name); setEditingName(true) }}
@@ -631,7 +634,7 @@ export function Leaderboard() {
                       {v.questions.toLocaleString('pt-BR')}
                     </div>
                     <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
-                      {activeKey ? 'questões' : mode === 'season' ? 'na temporada' : 'questões'}
+                      questões
                     </div>
                     {activeKey && (
                       <div className="text-[10px] text-dim tabular-nums mt-0.5">
@@ -640,12 +643,12 @@ export function Leaderboard() {
                     )}
                   </div>
                   {hasDisc && (
-                    <div title={`${v.conceitos} conceito(s) registrado(s)${activeKey ? ` em ${discLabel}` : ''}${mode === 'season' ? ' na temporada' : ''}`}>
+                    <div title={`${v.conceitos} flashcard(s) registrado(s)${activeKey ? ` em ${discLabel}` : ''}${mode === 'season' ? ' na temporada' : ''}`}>
                       <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: v.conceitos > 0 ? '#7c5cd6' : 'rgb(var(--color-dim))' }}>
                         {v.conceitos.toLocaleString('pt-BR')}
                       </div>
                       <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
-                        {v.conceitos === 1 ? 'conceito' : 'conceitos'}
+                        {v.conceitos === 1 ? 'flashcard' : 'flashcards'}
                       </div>
                     </div>
                   )}
@@ -676,7 +679,7 @@ export function Leaderboard() {
                           {c.streak === 1 ? 'dia seguido' : 'dias seguidos'}
                         </div>
                         <div className="text-[10px] text-dim tabular-nums mt-0.5">
-                          {c.days} {c.days === 1 ? 'dia' : 'dias'} {mode === 'season' ? 'na temp.' : 'no total'}
+                          {c.days} {c.days === 1 ? 'dia estudado' : 'dias estudados'}
                         </div>
                       </div>
                     )
@@ -691,7 +694,7 @@ export function Leaderboard() {
       {/* Nota de rodapé */}
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
-          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
+          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois flashcards` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
         </div>
       )}
 

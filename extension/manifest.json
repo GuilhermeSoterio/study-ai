@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "New Age · QConcursos",
-  "version": "1.6",
-  "description": "Registra automaticamente suas questões do QConcursos no New Age",
+  "name": "AkatPosse · QConcursos",
+  "version": "1.7",
+  "description": "Registra automaticamente suas questões do QConcursos no AkatPosse",
   "permissions": [
     "storage"
   ],
@@ -25,6 +25,16 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "New Age"
+    "default_title": "AkatPosse",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
   }
 }

@@ -6,6 +6,8 @@ import { localDate, studyNow, currentStreakFrom } from '@/lib/utils'
 import { rankFromTotal } from './Leaderboard'
 import { CURRENT_SEASON, inSeason } from '@/lib/seasons'
 import { CURRENT_SEASON_RANGE } from '@/lib/seasonScope'
+import { getDiscIcon } from '@/lib/discIcon'
+import { ConcursoBadge, useConcursos } from './ConcursoBadge'
 
 // ── Tipos (espelham o JSON de get_user_profile) ──────────────────────────────
 
@@ -20,8 +22,10 @@ interface ProfileData {
     first_date: string | null; last_date: string | null
   }
   daily:   (Agg & { date: string })[]
-  by_disc: (Agg & { disc: string })[]
-  by_mat:  (Agg & { disc: string; mat: string })[]
+  // days/first_date/last_date/by_hour: versão nova do SQL (podem faltar até ele ser aplicado)
+  by_disc: (Agg & { disc: string; days?: number; last_date?: string })[]
+  by_mat:  (Agg & { disc: string; mat: string; days?: number; first_date?: string; last_date?: string })[]
+  by_hour?: { hour: number; total: number }[]
   errors:  { type: string; count: number }[]
   recent:  (Agg & { ts: number; date: string; disc: string; mat: string; banca: string | null; tema: string | null; error_type: string | null })[]
   counts:  { flashcards: number; conceitos: number; rank_cards: number }
@@ -137,28 +141,207 @@ function DailyChart({ daily, days, showAcc }: { daily: ProfileData['daily']; day
   )
 }
 
-// Barra horizontal de volume com acerto em texto ao lado.
-function VolumeRow({ label, sub, agg, max, showAcc }: { label: string; sub?: string; agg: Agg; max: number; showAcc: boolean }) {
-  const p = pct(agg)
+const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const weekdayOf = (iso: string) => new Date(`${iso}T12:00:00`).getDay()
+const daysAgo = (iso: string) =>
+  Math.round((new Date(`${localDate()}T12:00:00`).getTime() - new Date(`${iso}T12:00:00`).getTime()) / 86_400_000)
+const agoLabel = (iso?: string) => {
+  if (!iso) return '—'
+  const n = daysAgo(iso)
+  return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`
+}
+
+// Calendário de frequência (estilo contribuições): colunas = semanas, linhas = dias.
+function FreqCalendar({ daily, weeks = 18 }: { daily: ProfileData['daily']; weeks?: number }) {
+  const [hover, setHover] = useState<{ date: string; total: number } | null>(null)
+  const { cols, max } = useMemo(() => {
+    const byDate = new Map(daily.map(d => [d.date, d.total]))
+    const end = studyNow()
+    const start = new Date(end)
+    start.setDate(start.getDate() - end.getDay() - (weeks - 1) * 7) // domingo de N semanas atrás
+    const cols: { date: string; total: number; future: boolean }[][] = []
+    const d = new Date(start)
+    const today = localDate()
+    for (let w = 0; w < weeks; w++) {
+      const col = []
+      for (let i = 0; i < 7; i++) {
+        const key = localDate(d)
+        col.push({ date: key, total: byDate.get(key) ?? 0, future: key > today })
+        d.setDate(d.getDate() + 1)
+      }
+      cols.push(col)
+    }
+    const max = Math.max(...cols.flat().map(c => c.total), 1)
+    return { cols, max }
+  }, [daily, weeks])
+
+  const level = (t: number) => (t <= 0 ? 0 : t < max * 0.25 ? 1 : t < max * 0.5 ? 2 : t < max * 0.75 ? 3 : 4)
+  const BG = ['rgb(var(--color-surface3))', '#4a7c5940', '#4a7c5970', '#4a7c59b0', '#4a7c59']
+
   return (
-    <div className="space-y-1" title={showAcc ? `${agg.total} questões · ${agg.correct} acertos · ${p}%` : `${agg.total} questões`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <div className="min-w-0">
-          <span className="text-[12px] font-semibold text-text">{label}</span>
-          {sub && <span className="text-[10px] text-muted ml-1.5">{sub}</span>}
+    <div className="space-y-2">
+      <div className="h-4 text-[11px] text-muted">
+        {hover
+          ? <><span className="text-text font-semibold">{fmtDate(hover.date)}</span> ({WEEKDAYS[weekdayOf(hover.date)]}) · {hover.total} questões</>
+          : <>Últimas {weeks} semanas</>}
+      </div>
+      <div className="flex gap-2">
+        <div className="grid grid-rows-7 gap-[3px] text-[9px] text-dim pr-0.5">
+          {WEEKDAYS.map((w, i) => <span key={w} className="h-[13px] leading-[13px]">{i % 2 === 1 ? w : ''}</span>)}
         </div>
-        <div className="text-[11px] tabular-nums shrink-0 text-muted">
-          {agg.total.toLocaleString('pt-BR')}q{showAcc && <> · <span className="font-bold" style={{ color: accColor(p) }}>{p}%</span></>}
+        <div className="flex gap-[3px] overflow-x-auto" onMouseLeave={() => setHover(null)}>
+          {cols.map((col, ci) => (
+            <div key={ci} className="grid grid-rows-7 gap-[3px]">
+              {col.map(c => (
+                <div
+                  key={c.date}
+                  onMouseEnter={() => !c.future && setHover(c)}
+                  className="w-[13px] h-[13px] rounded-[3px]"
+                  style={{ background: c.future ? 'transparent' : BG[level(c.total)] }}
+                />
+              ))}
+            </div>
+          ))}
         </div>
       </div>
-      <div className="h-1.5 bg-surface3 rounded-full overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${(agg.total / max) * 100}%`, background: GREEN }} />
+      <div className="flex items-center gap-1 text-[9px] text-dim justify-end">
+        menos {BG.map((b, i) => <span key={i} className="w-[10px] h-[10px] rounded-[2px] inline-block" style={{ background: b }} />)} mais
       </div>
     </div>
   )
 }
 
+// Barras verticais simples com rótulo embaixo e valor no hover.
+function MiniBars({ items, unit = 'q' }: { items: { label: string; value: number; hint?: string }[]; unit?: string }) {
+  const max = Math.max(...items.map(i => i.value), 1)
+  const top = items.reduce((b, i) => (i.value > b.value ? i : b), items[0])
+  return (
+    <div className="space-y-1">
+      <div className="flex items-end h-24 gap-1 border-b border-border">
+        {items.map(i => (
+          <div key={i.label} className="flex-1 h-full flex items-end" title={`${i.hint ?? i.label}: ${i.value.toLocaleString('pt-BR')} ${unit}`}>
+            <div
+              className="w-full rounded-t-[3px]"
+              style={{
+                height: i.value > 0 ? `${Math.max(4, (i.value / max) * 100)}%` : 0,
+                background: i === top && i.value > 0 ? '#d4a017' : GREEN,
+                opacity: i === top ? 1 : 0.75,
+              }}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-1">
+        {items.map(i => <span key={i.label} className="flex-1 text-center text-[9px] text-dim">{i.label}</span>)}
+      </div>
+    </div>
+  )
+}
+
+// Disciplina expansível com as matérias estudadas.
+function DiscDetail({
+  disc, mats, max, total, showAcc,
+}: {
+  disc: ProfileData['by_disc'][number]
+  mats: ProfileData['by_mat']
+  max: number
+  total: number
+  showAcc: boolean
+}) {
+  const [open, setOpen] = useState(false)
+  const share = total > 0 ? Math.round((disc.total / total) * 100) : 0
+  const matMax = Math.max(...mats.map(m => m.total), 1)
+  const p = pct(disc)
+  return (
+    <div className="border border-border/70 rounded-md overflow-hidden">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="w-full text-left px-3 py-2.5 hover:bg-surface2 transition-colors space-y-1.5"
+      >
+        <div className="flex items-center gap-2">
+          <span className="text-[14px] shrink-0">{getDiscIcon(disc.disc)}</span>
+          <span className="text-[12px] font-bold text-text min-w-0 flex-1 break-words">{disc.disc}</span>
+          <span className="text-[11px] tabular-nums text-muted shrink-0">
+            <span className="font-black text-text">{disc.total.toLocaleString('pt-BR')}</span>q · {share}%
+            {showAcc && <> · <span className="font-bold" style={{ color: accColor(p) }}>{p}%</span></>}
+          </span>
+          <span className={`text-[10px] text-dim transition-transform ${open ? 'rotate-90' : ''}`}>▶</span>
+        </div>
+        <div className="h-1.5 bg-surface3 rounded-full overflow-hidden">
+          <div className="h-full rounded-full" style={{ width: `${(disc.total / max) * 100}%`, background: GREEN }} />
+        </div>
+        <div className="flex flex-wrap gap-x-3 text-[10px] text-dim">
+          <span>{mats.length} {mats.length === 1 ? 'matéria' : 'matérias'}</span>
+          {disc.days != null && <span>{disc.days} {disc.days === 1 ? 'dia' : 'dias'} de estudo</span>}
+          {disc.last_date && <span>último: {agoLabel(disc.last_date)}</span>}
+        </div>
+      </button>
+      {open && (
+        <div className="px-3 pb-3 pt-1 space-y-2 bg-surface2/40">
+          {mats.map(m => {
+            const mp = pct(m)
+            return (
+              <div key={m.mat} className="space-y-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12px] text-text min-w-0 break-words">{m.mat}</span>
+                  <span className="text-[11px] tabular-nums text-muted shrink-0">
+                    {m.total}q
+                    {showAcc && <> · <span className="font-bold" style={{ color: accColor(mp) }}>{mp}%</span></>}
+                  </span>
+                </div>
+                <div className="h-1 bg-surface3 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${(m.total / matMax) * 100}%`, background: '#4a7c59aa' }} />
+                </div>
+                {(m.days != null || m.last_date) && (
+                  <div className="text-[10px] text-dim">
+                    {m.days != null && <>{m.days} {m.days === 1 ? 'dia' : 'dias'}</>}
+                    {m.first_date && <> · desde {fmtDate(m.first_date)}</>}
+                    {m.last_date && <> · último {agoLabel(m.last_date)}</>}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Tela ──────────────────────────────────────────────────────────────────────
+
+function extraStats(data: ProfileData, dates: string[]) {
+  const sumRange = (from: number, to: number) =>
+    data.daily.reduce((s, d) => { const n = daysAgo(d.date); return n >= from && n <= to ? s + d.total : s }, 0)
+  const last7 = sumRange(0, 6)
+  const prev7 = sumRange(7, 13)
+  const days30 = dates.filter(d => daysAgo(d) <= 29).length
+  const bestDay = data.daily.reduce<{ date: string; total: number } | null>((b, d) => (!b || d.total > b.total ? d : b), null)
+  const weekday = WEEKDAYS.map((label, i) => ({
+    label, hint: label,
+    value: data.daily.filter(d => weekdayOf(d.date) === i).reduce((s, d) => s + d.total, 0),
+  }))
+  const hours = data.by_hour ?? []
+  // Faixas de 3h para o gráfico de horário (madrugada → noite)
+  const hourBands = Array.from({ length: 8 }, (_, b) => ({
+    label: `${String(b * 3).padStart(2, '0')}h`,
+    hint: `${String(b * 3).padStart(2, '0')}h–${String(b * 3 + 2).padStart(2, '0')}h59`,
+    value: hours.filter(h => Math.floor(h.hour / 3) === b).reduce((s, h) => s + Number(h.total), 0),
+  }))
+  const peakBand = hourBands.reduce((b, h) => (h.value > b.value ? h : b), hourBands[0])
+  const topWeekday = weekday.reduce((b, w) => (w.value > b.value ? w : b), weekday[0])
+  const weeksActive = dates.length > 0 ? Math.max(1, Math.ceil((daysAgo(dates[0]) + 1) / 7)) : 1
+  return {
+    last7, prev7,
+    trend: prev7 > 0 ? Math.round(((last7 - prev7) / prev7) * 100) : null,
+    days30,
+    bestDay,
+    weekday, topWeekday,
+    hourBands, peakBand, hasHours: hours.length > 0,
+    perWeek: Math.round(dates.length / weeksActive * 10) / 10,
+    matCount: data.by_mat.length,
+  }
+}
 
 const MIN_Q_MAT = 10 // mínimo de questões para entrar em pontos fortes/fracos
 
@@ -172,6 +355,7 @@ export function PerfilUsuario() {
   const [loading, setLoading] = useState(true)
   const [days,    setDays]    = useState(60)
   const [discFilter, setDiscFilter] = useState<string>('')
+  const concursos = useConcursos(profileId)
 
   useEffect(() => {
     if (!profileId) return
@@ -197,6 +381,7 @@ export function PerfilUsuario() {
       weak:       [...byAcc].reverse().slice(0, 5),
       avgPerDay:  data.totals.study_days > 0 ? Math.round(data.totals.questions / data.totals.study_days) : 0,
       errorTotal: data.errors.reduce((s, e) => s + e.count, 0),
+      ...extraStats(data, dates),
     }
   }, [data])
 
@@ -261,6 +446,9 @@ export function PerfilUsuario() {
                 <div className="text-[22px] font-black text-text leading-tight break-words">
                   {profile.display_name}
                 </div>
+                {concursos.get(profile.user_id) && (
+                  <div className="mt-1.5"><ConcursoBadge name={concursos.get(profile.user_id)} /></div>
+                )}
                 {isMe && <div className="text-[11px] text-muted mt-0.5">Este é o seu perfil</div>}
               </div>
 
@@ -320,6 +508,22 @@ export function PerfilUsuario() {
         <Stat label="Sequência"      value={`${derived.streak} ${derived.streak === 1 ? 'dia' : 'dias'}`} sub={`recorde: ${derived.best}`} />
       </div>
 
+      {totals.questions > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+          <Stat label={CURRENT_SEASON.label} value={seasonQ.toLocaleString('pt-BR')} sub="questões na temporada" />
+          <Stat
+            label="Últimos 7 dias"
+            value={derived.last7.toLocaleString('pt-BR')}
+            sub={derived.trend === null ? 'questões' : `${derived.trend >= 0 ? '▲' : '▼'} ${Math.abs(derived.trend)}% vs semana anterior`}
+            color={derived.trend === null ? undefined : derived.trend >= 0 ? GREEN : '#c0392b'}
+          />
+          <Stat label="Constância" value={`${derived.days30}/30`} sub="dias estudados no último mês" />
+          <Stat label="Melhor dia" value={derived.bestDay ? derived.bestDay.total.toLocaleString('pt-BR') : '—'} sub={derived.bestDay ? fmtDate(derived.bestDay.date) : undefined} />
+          <Stat label="Por semana" value={`${derived.perWeek.toLocaleString('pt-BR')} dias`} sub="média de dias de estudo" />
+          <Stat label="Matérias" value={derived.matCount.toLocaleString('pt-BR')} sub={`em ${data.by_disc.length} disciplinas`} />
+        </div>
+      )}
+
       {totals.questions === 0 ? (
         <div className="bg-surface border border-border rounded-card py-14 text-center text-muted text-[12px]">
           {profile.display_name} ainda não registrou nenhuma questão.
@@ -346,15 +550,47 @@ export function PerfilUsuario() {
             <DailyChart daily={data.daily} days={days} showAcc={showAcc} />
           </Card>
 
-          <div className="grid xl:grid-cols-2 gap-4">
-            {/* Disciplinas */}
-            <Card title="Por disciplina">
-              <div className="space-y-3">
-                {data.by_disc.map(d => <VolumeRow key={d.disc} label={d.disc} agg={d} max={discMax} showAcc={showAcc} />)}
+          {/* Frequência */}
+          <Card title="Frequência">
+            <div className="grid xl:grid-cols-[auto_minmax(0,1fr)] gap-6 items-start">
+              <FreqCalendar daily={data.daily} />
+              <div className={`grid gap-5 ${derived.hasHours ? 'sm:grid-cols-2' : ''}`}>
+                <div className="space-y-2">
+                  <div className="text-[11px] text-muted">
+                    Dia da semana favorito: <span className="font-bold text-text">{derived.topWeekday.value > 0 ? derived.topWeekday.label : '—'}</span>
+                  </div>
+                  <MiniBars items={derived.weekday} />
+                </div>
+                {derived.hasHours && (
+                  <div className="space-y-2">
+                    <div className="text-[11px] text-muted">
+                      Horário de pico: <span className="font-bold text-text">{derived.peakBand.hint}</span>
+                    </div>
+                    <MiniBars items={derived.hourBands} />
+                  </div>
+                )}
               </div>
-            </Card>
+            </div>
+          </Card>
 
-            {/* Erros */}
+          {/* Matérias por disciplina (clique para abrir) */}
+          <Card title="Matérias estudadas" right={<span className="text-[10px] text-dim">clique na disciplina para ver as matérias</span>}>
+            <div className="grid xl:grid-cols-2 gap-2 items-start">
+              {data.by_disc.map(d => (
+                <DiscDetail
+                  key={d.disc}
+                  disc={d}
+                  mats={data.by_mat.filter(m => m.disc === d.disc)}
+                  max={discMax}
+                  total={totals.questions}
+                  showAcc={showAcc}
+                />
+              ))}
+            </div>
+          </Card>
+
+          {/* Erros: pessoal, só no próprio perfil */}
+          {showAcc && (
             <Card title="Tipos de erro">
               {data.errors.length === 0 ? (
                 <div className="text-[12px] text-muted py-4 text-center">Nenhum erro classificado.</div>
@@ -376,7 +612,7 @@ export function PerfilUsuario() {
                 </div>
               )}
             </Card>
-          </div>
+          )}
 
           {/* Pontos fortes / fracos (baseados em acerto: só no próprio perfil) */}
           {showAcc && <div className="grid xl:grid-cols-2 gap-4">
@@ -430,7 +666,7 @@ export function PerfilUsuario() {
                     <th className="py-2 pr-3 font-bold">Banca</th>
                     <th className="py-2 pr-3 font-bold text-right">Questões</th>
                     {showAcc && <th className="py-2 pr-3 font-bold text-right">Acerto</th>}
-                    <th className="py-2 font-bold">Erro</th>
+                    {showAcc && <th className="py-2 font-bold">Erro</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -446,7 +682,7 @@ export function PerfilUsuario() {
                         <td className="py-2 pr-3 text-muted">{r.banca ?? '—'}</td>
                         <td className="py-2 pr-3 text-right tabular-nums text-text">{showAcc ? `${r.correct}/${r.total}` : r.total}</td>
                         {showAcc && <td className="py-2 pr-3 text-right tabular-nums font-bold" style={{ color: accColor(p) }}>{p}%</td>}
-                        <td className="py-2 text-muted">{r.error_type ? ERROR_LABEL[r.error_type] ?? r.error_type : '—'}</td>
+                        {showAcc && <td className="py-2 text-muted">{r.error_type ? ERROR_LABEL[r.error_type] ?? r.error_type : '—'}</td>}
                       </tr>
                     )
                   })}

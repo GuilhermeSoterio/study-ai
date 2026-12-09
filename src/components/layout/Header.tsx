@@ -94,7 +94,7 @@ export function Header() {
         <div className="w-14 flex flex-col border-r border-border bg-surface">
 
           <div className="flex items-center justify-center py-3.5 shrink-0">
-            <img src={logoMini} alt="New Age" className="h-6 w-auto" />
+            <img src={logoMini} alt="AkatPosse" className="h-6 w-auto" />
           </div>
 
           <div className="h-px bg-border mx-2 shrink-0" />
