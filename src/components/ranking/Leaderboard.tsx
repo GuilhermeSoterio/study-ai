@@ -215,7 +215,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                   {holders.map(h => {
                     const lead = h.n === maxN
                     return (
-                      <th key={h.id} className="align-bottom pb-2 px-1.5 min-w-[92px]">
+                      <th key={h.id} className="align-bottom pb-2 px-1 min-w-[76px]">
                         <button
                           onClick={() => onOpen(h.id)}
                           className="w-full flex flex-col items-center gap-1 rounded-sm py-1.5 hover:bg-surface2 transition-colors"
@@ -228,7 +228,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                               : <span className="w-9 h-9 rounded-full bg-surface3 block" />}
                             {lead && <span className="absolute -top-2 -right-1.5 text-[13px]">👑</span>}
                           </span>
-                          <span className={`text-[11px] font-bold leading-tight truncate max-w-[88px] ${h.id === myId ? 'text-primary' : 'text-text'}`}>
+                          <span className={`text-[11px] font-bold leading-tight truncate max-w-[76px] ${h.id === myId ? 'text-primary' : 'text-text'}`}>
                             {h.name}{h.id === myId ? ' (você)' : ''}
                           </span>
                           <span className="text-[18px] font-black tabular-nums leading-none" style={{ color: lead ? '#d4a017' : 'rgb(var(--color-text))' }}>
@@ -270,7 +270,9 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                                 title={`${w.def.label}: ${w.def.unit(w.value)}${w.detail ? ` de ${w.detail}` : ''}`}
                               >
                                 <span className="text-[14px] leading-none">{w.def.icon}</span>
-                                <span className="text-[10px] font-bold whitespace-nowrap mt-0.5">{w.def.unit(w.value)}</span>
+                                <span className="text-[11px] font-black tabular-nums whitespace-nowrap mt-0.5">
+                                  {w.def.id === 'arrancada' ? `+${w.value}%` : w.def.id === 'inabalavel' ? `${w.value}d` : w.value}
+                                </span>
                               </span>
                             ) : (
                               <span className="text-dim text-[12px]">·</span>

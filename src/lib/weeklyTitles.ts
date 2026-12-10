@@ -1,11 +1,14 @@
 // Títulos da semana: prêmios automáticos para quem se destacou em critérios
-// diferentes (constância, conceitos, evolução, variedade, foco, madrugada, maratona).
+// diferentes (constância, conceitos, evolução, variedade, foco, madrugada, maratona,
+// fim de semana) e os Reis de cada matéria.
 // A semana vai de segunda a domingo (dia de estudo, virando às 4h).
 // Os títulos de uma semana são entregues quando ela termina (no domingo à noite).
 
 import { localDate, studyNow } from './utils'
 
-export type TitleId = 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'especialista' | 'coruja' | 'maratonista'
+export type TitleId =
+  | 'inabalavel' | 'bibliotecario' | 'arrancada' | 'explorador' | 'especialista' | 'coruja' | 'maratonista'
+  | 'fimdesemana' | 'rei_const' | 'rei_port' | 'rei_adm' | 'rei_rl' | 'rei_ti'
 
 export interface TitleDef {
   id:    TitleId
@@ -32,7 +35,42 @@ export const TITLE_DEFS: TitleDef[] = [
     color: '#5b5f97', bg: 'rgba(91,95,151,0.14)',   unit: v => `${v} questões na madrugada` },
   { id: 'maratonista',   icon: '⚡', label: 'Maratonista',  desc: 'Mais questões num único dia (mín. 20)',
     color: '#c27c0e', bg: 'rgba(240,170,40,0.14)',  unit: v => `${v} questões num dia` },
+  { id: 'fimdesemana',   icon: '🧱', label: 'Fim de Semana Raiz', desc: 'Mais questões no sábado e domingo (mín. 10)',
+    color: '#8a5a2b', bg: 'rgba(160,100,50,0.13)',  unit: v => `${v} questões no fim de semana` },
+  // Reis: quem mais fez questões de cada matéria na semana (mín. 10)
+  { id: 'rei_const', icon: '⚖️', label: 'Rei do Direito Constitucional', desc: 'Mais questões de Direito Constitucional (mín. 10)',
+    color: '#b8860b', bg: 'rgba(212,160,23,0.13)',  unit: v => `${v} questões` },
+  { id: 'rei_port',  icon: '📝', label: 'Rei do Português', desc: 'Mais questões de Português (mín. 10)',
+    color: '#b8860b', bg: 'rgba(212,160,23,0.13)',  unit: v => `${v} questões` },
+  { id: 'rei_adm',   icon: '📋', label: 'Rei do Direito Administrativo', desc: 'Mais questões de Direito Administrativo (mín. 10)',
+    color: '#b8860b', bg: 'rgba(212,160,23,0.13)',  unit: v => `${v} questões` },
+  { id: 'rei_rl',    icon: '🧩', label: 'Rei do Raciocínio Lógico', desc: 'Mais questões de Raciocínio Lógico (mín. 10)',
+    color: '#b8860b', bg: 'rgba(212,160,23,0.13)',  unit: v => `${v} questões` },
+  { id: 'rei_ti',    icon: '💻', label: 'Rei da T.I.', desc: 'Mais questões de T.I. (mín. 10)',
+    color: '#b8860b', bg: 'rgba(212,160,23,0.13)',  unit: v => `${v} questões` },
 ]
+
+// Disciplinas que contam para cada Rei (nomes normalizados: minúsculas, sem acento).
+const normDisc = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+const KING_DISCS: Partial<Record<TitleId, (d: string) => boolean>> = {
+  rei_const: d => d === 'direito constitucional',
+  rei_adm:   d => d === 'direito administrativo',
+  // Português da árvore é dividido em Fonética, Morfologia, Sintaxe, Estilística e Interpretação
+  rei_port:  d => ['portugues', 'lingua portuguesa', 'fonetica', 'morfologia', 'sintaxe', 'estilistica',
+                   'interpretacao de texto', 'interpretacao de textos', 'redacao oficial'].includes(d),
+  rei_rl:    d => d.startsWith('raciocinio logico') || d === 'logica',
+  rei_ti:    d => ['bancos de dados', 'banco de dados', 'ciencia de dados', 'engenharia de software',
+                   'seguranca da informacao', 'informatica', 'tecnologia da informacao', 'ti',
+                   'tecnologia na educacao', 'redes de computadores', 'sistemas operacionais'].includes(d),
+}
+
+function kingScore(id: TitleId, discQ: Record<string, number> | undefined): number {
+  const match = KING_DISCS[id]
+  if (!match || !discQ) return 0
+  let q = 0
+  for (const [d, n] of Object.entries(discQ)) if (match(normDisc(d))) q += Number(n)
+  return q >= 10 ? q : 0
+}
 
 export interface WeeklyRow {
   user_id:    string
@@ -44,6 +82,8 @@ export interface WeeklyRow {
   best_day_q?: number         // maior número de questões num único dia da semana
   top_disc?:   string | null  // disciplina com mais questões na semana
   top_disc_q?: number
+  weekend_q?:  number                   // questões no sábado e domingo
+  disc_q?:     Record<string, number>   // questões por disciplina (minúsculas)
 }
 
 export interface TitleWinner {
@@ -124,6 +164,8 @@ export function computeWeeklyTitles(
       case 'especialista': return Number(w?.top_disc_q ?? 0) >= 20 ? Number(w!.top_disc_q) : 0
       case 'coruja':       return (w?.night_q ?? 0) >= 5 ? Number(w!.night_q) : 0
       case 'maratonista':  return Number(w?.best_day_q ?? 0) >= 20 ? Number(w!.best_day_q) : 0
+      case 'fimdesemana':  return Number(w?.weekend_q ?? 0) >= 10 ? Number(w!.weekend_q) : 0
+      default:             return kingScore(id, w?.disc_q)
     }
   }
 

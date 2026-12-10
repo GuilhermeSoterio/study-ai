@@ -342,7 +342,8 @@ $func$;
 -- TÍTULOS DA SEMANA: números de cada usuário por semana (segunda a domingo)
 -- desde p_start: questões, conceitos, disciplinas distintas, questões entre 22h
 -- e 4h (Coruja), maior dia (Maratonista) e disciplina com mais questões
--- (Especialista). Os títulos são calculados no app.
+-- (Especialista), questões no sábado/domingo (Fim de Semana Raiz) e questões
+-- por disciplina (Reis de cada matéria). Os títulos são calculados no app.
 DROP FUNCTION IF EXISTS get_weekly_stats(TEXT);
 CREATE FUNCTION get_weekly_stats(p_start TEXT)
 RETURNS TABLE (
@@ -354,7 +355,9 @@ RETURNS TABLE (
   night_q    BIGINT,
   best_day_q BIGINT,
   top_disc   TEXT,
-  top_disc_q BIGINT
+  top_disc_q BIGINT,
+  weekend_q  BIGINT,
+  disc_q     JSONB
 )
 LANGUAGE SQL
 SECURITY DEFINER
@@ -371,8 +374,15 @@ AS $func$
     SELECT user_id, wk,
            SUM(total)::BIGINT AS questions,
            COUNT(DISTINCT lower(disc))::BIGINT AS discs,
-           SUM(CASE WHEN hr >= 22 OR hr < 4 THEN total ELSE 0 END)::BIGINT AS night_q
+           SUM(CASE WHEN hr >= 22 OR hr < 4 THEN total ELSE 0 END)::BIGINT AS night_q,
+           SUM(CASE WHEN EXTRACT(ISODOW FROM date::date) IN (6, 7) THEN total ELSE 0 END)::BIGINT AS weekend_q
     FROM base GROUP BY user_id, wk
+  ),
+  dq AS (
+    SELECT user_id, wk, jsonb_object_agg(d, t) AS disc_q
+    FROM (SELECT user_id, wk, lower(disc) AS d, SUM(total)::BIGINT AS t
+          FROM base GROUP BY user_id, wk, lower(disc)) z
+    GROUP BY user_id, wk
   ),
   dmax AS (
     SELECT user_id, wk, MAX(t)::BIGINT AS best_day_q
@@ -386,10 +396,11 @@ AS $func$
     ORDER BY user_id, wk, t DESC, disc
   ),
   s AS (
-    SELECT a.*, d.best_day_q, t.top_disc, t.top_disc_q
+    SELECT a.*, d.best_day_q, t.top_disc, t.top_disc_q, q.disc_q
     FROM agg a
     JOIN dmax d ON d.user_id = a.user_id AND d.wk = a.wk
     JOIN dtop t ON t.user_id = a.user_id AND t.wk = a.wk
+    JOIN dq   q ON q.user_id = a.user_id AND q.wk = a.wk
   ),
   c AS (
     SELECT k.user_id,
@@ -402,7 +413,8 @@ AS $func$
   SELECT COALESCE(s.user_id, c.user_id), COALESCE(s.wk, c.wk),
          COALESCE(s.questions, 0), COALESCE(c.conceitos, 0),
          COALESCE(s.discs, 0), COALESCE(s.night_q, 0),
-         COALESCE(s.best_day_q, 0), s.top_disc, COALESCE(s.top_disc_q, 0)
+         COALESCE(s.best_day_q, 0), s.top_disc, COALESCE(s.top_disc_q, 0),
+         COALESCE(s.weekend_q, 0), COALESCE(s.disc_q, '{}'::jsonb)
   FROM s FULL OUTER JOIN c ON c.user_id = s.user_id AND c.wk = s.wk;
 $func$;
 
