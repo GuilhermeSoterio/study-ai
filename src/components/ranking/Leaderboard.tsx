@@ -159,7 +159,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
   myId:    string | null
   onOpen:  (uid: string) => void
 }) {
-  const [tab, setTab] = useState<'last' | 'current'>('last')
+  const [tab, setTab] = useState<'last' | 'current'>('current')
   const data = tab === 'last' ? last : current
   const anyWinner = data.winners.some(w => w.userIds.length > 0)
 
@@ -175,7 +175,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
           </div>
         </div>
         <div className="flex gap-1 bg-surface2 border border-border rounded-sm p-0.5">
-          {([['last', 'Semana passada'], ['current', 'Esta semana']] as const).map(([k, l]) => (
+          {([['current', 'Esta semana'], ['last', 'Semana passada']] as const).map(([k, l]) => (
             <button
               key={k}
               onClick={() => setTab(k)}
