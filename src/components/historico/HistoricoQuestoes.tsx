@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
 import type { Questao } from '@/types'
+import { discOptionLabel } from '@/lib/skillTreeSefaz'
 
 type ErrorType = 'nao_sabia' | 'interpretacao' | 'distracao' | 'pegadinha' | 'tempo'
 type QFilter   = 'todas' | 'erros' | 'sem_tema'
@@ -83,7 +84,7 @@ function QuickRegisterForm({ existingTemas }: { existingTemas: string[] }) {
           className="bg-surface border border-border rounded-sm px-3 py-2 text-[13px] text-text outline-none focus:border-primary"
         >
           <option value="">Disciplina…</option>
-          {Object.keys(disc).map(d => <option key={d} value={d}>{d}</option>)}
+          {Object.keys(disc).map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
         </select>
         <select
           value={selectedMat}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '@/store'
 import type { QuizQuestion } from '@/types'
+import { discOptionLabel } from '@/lib/skillTreeSefaz'
 
 interface ParseError {
   message: string
@@ -293,7 +294,7 @@ export function QuestionDeckCreate({ onViewDecks }: { onViewDecks: () => void })
               onChange={e => { setSelectedDisc(e.target.value); setMat('') }}
               className="w-full bg-surface2 border border-border rounded-sm px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary2"
             >
-              {discNames.map(d => <option key={d} value={d}>{d}</option>)}
+              {discNames.map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
             </select>
           </div>
 

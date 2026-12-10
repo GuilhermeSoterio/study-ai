@@ -278,3 +278,25 @@ export const SEFAZ_DISC: Record<string, string[]> = (() => {
   SKILL_FOREST_SEFAZ.forEach(walk)
   return map
 })()
+
+// Disciplina → grupo da árvore (raízes sem `disc`, ex.: "Economia e Finanças
+// Públicas" reúne Direito Financeiro, Microeconomia e Macroeconomia). Usado nas
+// listas de disciplina para que o nome do grupo também apareça.
+export const DISC_GROUP: Record<string, string> = (() => {
+  const map: Record<string, string> = {}
+  for (const root of SKILL_FOREST_SEFAZ) {
+    if (root.disc) continue
+    const walk = (n: TNode) => {
+      if (n.disc && n.disc !== root.label) map[n.disc] = root.label
+      n.children?.forEach(walk)
+    }
+    walk(root)
+  }
+  return map
+})()
+
+/** Rótulo para listas: "Direito Financeiro · Economia e Finanças Públicas". */
+export function discOptionLabel(disc: string): string {
+  const g = DISC_GROUP[disc]
+  return g ? `${disc} · ${g}` : disc
+}

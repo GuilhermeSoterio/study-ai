@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
+import { discOptionLabel } from '@/lib/skillTreeSefaz'
 
 type ErrorType = 'nao_sabia' | 'interpretacao' | 'distracao' | 'pegadinha' | 'tempo'
 
@@ -77,7 +78,7 @@ export function Registrar() {
             className="w-full bg-surface border border-border rounded-sm px-3 py-2 text-[13px] text-text outline-none focus:border-primary"
           >
             <option value="">Selecione...</option>
-            {Object.keys(disc).map(d => <option key={d} value={d}>{d}</option>)}
+            {Object.keys(disc).map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
           </select>
         </div>
 

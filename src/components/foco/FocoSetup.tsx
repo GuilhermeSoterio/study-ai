@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '@/store'
 import type { SprintConfig } from './types'
+import { discOptionLabel } from '@/lib/skillTreeSefaz'
 
 interface Props {
   onStart: (config: SprintConfig) => void
@@ -73,7 +74,7 @@ export function FocoSetup({ onStart }: Props) {
             className="w-full bg-surface2 border border-border rounded-sm px-3 py-2 text-[13px] text-text outline-none focus:border-primary"
           >
             <option value="">Todas</option>
-            {Object.keys(disc).map(d => <option key={d} value={d}>{d}</option>)}
+            {Object.keys(disc).map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
           </select>
         </div>
 

@@ -3,6 +3,7 @@ import { useStore } from '@/store'
 import { isDue } from '@/lib/srs'
 import { CopyCardButton } from './CopyCardButton'
 import type { Flashcard } from '@/types'
+import { discOptionLabel } from '@/lib/skillTreeSefaz'
 
 function isOrphan(card: Flashcard, disc: Record<string, string[]>): boolean {
   const validDisc = Object.keys(disc)
@@ -80,7 +81,7 @@ function BulkGroup({
             onChange={e => { setNewDisc(e.target.value); setNewMat(disc[e.target.value]?.[0] ?? '') }}
             className="w-full bg-surface2 border border-border rounded px-2 py-1.5 text-[12px] text-text focus:outline-none focus:border-primary"
           >
-            {discNames.map(d => <option key={d} value={d}>{d}</option>)}
+            {discNames.map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
           </select>
         </div>
         <div className="space-y-1">
@@ -283,7 +284,7 @@ function CardItem({
                     onChange={e => { setEditDisc(e.target.value); setEditMat('') }}
                     className="w-full bg-surface2 border border-border rounded px-2 py-1.5 text-sm text-text focus:outline-none focus:border-primary"
                   >
-                    {discNames.map(d => <option key={d} value={d}>{d}</option>)}
+                    {discNames.map(d => <option key={d} value={d}>{discOptionLabel(d)}</option>)}
                   </select>
                 </div>
                 <div className="space-y-1">
