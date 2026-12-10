@@ -173,16 +173,42 @@ function loadConcurso(): Concurso {
   return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' || saved === 'seedf' ? saved : 'sefaz'
 }
 
+// Sessões registradas com uma disciplina que não existe na árvore (ex.: o nome do
+// grupo "Economia e Finanças Públicas", ou "Português") são encaixadas pela
+// matéria: se a matéria existe em uma única disciplina da árvore, conta lá.
+const normKey = (s: string) => (s ?? '').toLowerCase().trim().normalize('NFD').replace(/[̀-ͯ]/g, '')
+
+function remapSessions(roots: TNode[], sessions: SessionStat[]): SessionStat[] {
+  const discs = new Set<string>()
+  const matToDiscs = new Map<string, Set<string>>()
+  const walk = (n: TNode) => {
+    if (n.disc) discs.add(normKey(n.disc))
+    if (n.disc && n.mat) {
+      const k = normKey(n.mat)
+      if (!matToDiscs.has(k)) matToDiscs.set(k, new Set())
+      matToDiscs.get(k)!.add(n.disc)
+    }
+    n.children?.forEach(walk)
+  }
+  roots.forEach(walk)
+  return sessions.map(s => {
+    if (discs.has(normKey(s.disc))) return s
+    const targets = matToDiscs.get(normKey(s.mat))
+    return targets && targets.size === 1 ? { ...s, disc: [...targets][0] } : s
+  })
+}
+
 // ── Skill Tree V2 ─────────────────────────────────────────────────────────────
 
 function SkillTreeV2({
-  roots, sessions, concurso, onConcurso,
+  roots, sessions: rawSessions, concurso, onConcurso,
 }: {
   roots: TNode[]
   sessions: SessionStat[]
   concurso: Concurso
   onConcurso: (c: Concurso) => void
 }) {
+  const sessions = useMemo(() => remapSessions(roots, rawSessions), [roots, rawSessions])
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">

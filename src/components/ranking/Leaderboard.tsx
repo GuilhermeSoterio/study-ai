@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
-import { ConcursoBadge, useConcursos } from './ConcursoBadge'
 import { useStore } from '@/store'
 import { RANKS } from '@/hooks/useRank'
 import { CURRENT_SEASON } from '@/lib/seasons'
@@ -251,7 +250,6 @@ export function Leaderboard() {
 
   const [mode,        setMode]        = useState<Mode>(SEASON_START ? 'season' : 'geral')
   const [geral,       setGeral]       = useState<RankingEntry[]>([])
-  const concursos = useConcursos(userId)
   const [season,      setSeason]      = useState<RankingEntry[]>([])
   const [studyDays,   setStudyDays]   = useState<Map<string, string[]> | null>(null)
   const [discGeral,   setDiscGeral]   = useState<DiscIndex>(EMPTY_INDEX)
@@ -580,7 +578,6 @@ export function Leaderboard() {
                         {entry.display_name}
                         {isMe && <span className="font-normal text-muted text-[11px] ml-1">(você)</span>}
                       </span>
-                      <ConcursoBadge name={concursos.get(entry.user_id)} />
                       {isMe && (
                         <button
                           onClick={e => { e.stopPropagation(); setNameValue(entry.display_name); setEditingName(true) }}
