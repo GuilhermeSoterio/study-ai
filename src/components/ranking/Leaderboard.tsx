@@ -152,6 +152,24 @@ function StreakFlame({ streak }: { streak: number }) {
 
 const fmtDM = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
 
+// Estrelas de patente: uma por título que a pessoa lidera nesta semana.
+const STAR_PATH = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z'
+export function TitleStars({ titles, size = 13, center = false }: { titles: TitleDef[]; size?: number; center?: boolean }) {
+  if (titles.length === 0) return null
+  return (
+    <span
+      className={`inline-flex flex-wrap items-center gap-[1px] ${center ? 'justify-center' : ''}`}
+      title={`${titles.length} ${titles.length === 1 ? 'título' : 'títulos'} nesta semana:\n${titles.map(t => `${t.icon} ${t.label}`).join('\n')}`}
+    >
+      {titles.map(t => (
+        <svg key={t.id} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="title-star shrink-0">
+          <path d={STAR_PATH} fill="#e3b021" stroke="#8a6508" strokeWidth="1.4" strokeLinejoin="round" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
 function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
   last:    { monday: string; winners: TitleWinner[] }
   current: { monday: string; winners: TitleWinner[] }
@@ -195,6 +213,9 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
           .map(([id, n]) => ({ id, n, ...(people.get(id) ?? { name: '—', avatar: null }) }))
           .sort((x, y) => y.n - x.n || x.name.localeCompare(y.name))
         const maxN = holders[0]?.n ?? 0
+        const owned = data.winners.filter(w => w.userIds.length > 0)
+        const open  = data.winners.filter(w => w.userIds.length === 0)
+        const defsOf = (uid: string) => owned.filter(w => w.userIds.includes(uid)).map(w => w.def)
 
         if (holders.length === 0) {
           return (
@@ -215,7 +236,7 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                   {holders.map(h => {
                     const lead = h.n === maxN
                     return (
-                      <th key={h.id} className="align-bottom pb-2 px-1 min-w-[76px]">
+                      <th key={h.id} className="align-bottom pb-2 px-1 min-w-[88px]">
                         <button
                           onClick={() => onOpen(h.id)}
                           className="w-full flex flex-col items-center gap-1 rounded-sm py-1.5 hover:bg-surface2 transition-colors"
@@ -231,10 +252,8 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                           <span className={`text-[11px] font-bold leading-tight truncate max-w-[76px] ${h.id === myId ? 'text-primary' : 'text-text'}`}>
                             {h.name}{h.id === myId ? ' (você)' : ''}
                           </span>
-                          <span className="text-[18px] font-black tabular-nums leading-none" style={{ color: lead ? '#d4a017' : 'rgb(var(--color-text))' }}>
-                            {h.n}
-                          </span>
-                          <span className="text-[9px] text-dim uppercase tracking-wider">{h.n === 1 ? 'título' : 'títulos'}</span>
+                          <span className="max-w-[84px]"><TitleStars titles={defsOf(h.id)} size={12} center /></span>
+                          <span className="text-[10px] text-muted font-bold tabular-nums">{h.n} {h.n === 1 ? 'título' : 'títulos'}</span>
                         </button>
                       </th>
                     )
@@ -242,19 +261,19 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                 </tr>
               </thead>
               <tbody>
-                {data.winners.map(w => {
-                  const empty = w.userIds.length === 0
+                {owned.map(w => {
+                  const empty = false
                   return (
                     <tr key={w.def.id} title={w.def.desc}>
-                      <td className="sticky left-0 z-10 bg-surface border-t border-border/60 py-2 pr-3">
+                      <td className="sticky left-0 z-10 bg-surface border-t border-border/60 py-2.5 pr-3">
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`text-[18px] leading-none shrink-0 ${empty ? 'opacity-40 grayscale' : ''}`}>{w.def.icon}</span>
+                          <span className={`text-[20px] leading-none shrink-0 ${empty ? 'opacity-40 grayscale' : ''}`}>{w.def.icon}</span>
                           <div className="min-w-0">
-                            <div className="text-[12px] font-black leading-tight" style={{ color: empty ? 'rgb(var(--color-muted))' : w.def.color }}>
+                            <div className="text-[13px] font-black leading-tight" style={{ color: empty ? 'rgb(var(--color-muted))' : w.def.color }}>
                               {w.def.label}
                             </div>
-                            <div className="text-[10px] text-dim leading-tight">
-                              {empty ? (tab === 'last' ? 'ninguém conquistou' : 'ninguém ainda') : w.def.desc}
+                            <div className="text-[11px] text-muted leading-snug mt-0.5">
+                              {w.def.desc}
                             </div>
                           </div>
                         </div>
@@ -262,15 +281,15 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                       {holders.map(h => {
                         const has = w.userIds.includes(h.id)
                         return (
-                          <td key={h.id} className="border-t border-border/60 py-2 px-1.5 text-center">
+                          <td key={h.id} className="border-t border-border/60 py-2.5 px-1.5 text-center">
                             {has ? (
                               <span
                                 className="title-badge inline-flex flex-col items-center rounded-sm px-2 py-1 leading-tight"
                                 style={{ background: w.def.bg, color: w.def.color, border: `1px solid ${w.def.color}55` }}
                                 title={`${w.def.label}: ${w.def.unit(w.value)}${w.detail ? ` de ${w.detail}` : ''}`}
                               >
-                                <span className="text-[14px] leading-none">{w.def.icon}</span>
-                                <span className="text-[11px] font-black tabular-nums whitespace-nowrap mt-0.5">
+                                <span className="text-[15px] leading-none">{w.def.icon}</span>
+                                <span className="text-[12px] font-black tabular-nums whitespace-nowrap mt-0.5">
                                   {w.def.id === 'arrancada' ? `+${w.value}%` : w.def.id === 'inabalavel' ? `${w.value}d` : w.value}
                                 </span>
                               </span>
@@ -285,11 +304,22 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
                 })}
               </tbody>
             </table>
+            {open.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-border/60">
+                <span className="text-[11px] font-bold text-muted mr-1">{tab === 'last' ? 'Sem dono:' : 'Em aberto:'}</span>
+                {open.map(w => (
+                  <span key={w.def.id} title={w.def.desc}
+                    className="inline-flex items-center gap-1 text-[11px] text-muted border border-dashed border-border rounded-full px-2 py-0.5">
+                    <span className="grayscale opacity-60">{w.def.icon}</span>{w.def.label}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         )
       })()}
       {anyWinner && (
-        <div className="text-[10px] text-dim">Cada título exige um mínimo (passe o mouse no título para ver). Empates dividem o título.</div>
+        <div className="text-[11px] text-muted">Cada título exige um mínimo. Empates dividem o título. Cada ★ é um título.</div>
       )}
     </div>
   )
@@ -440,6 +470,8 @@ export function Leaderboard() {
   const titlesCurrent = weeklyRows ? computeWeeklyTitles(wb.current, wb.today, weeklyRows, daysMap) : []
   const titlesOf = new Map<string, TitleDef[]>()
   for (const w of titlesLast) for (const uid of w.userIds) titlesOf.set(uid, [...(titlesOf.get(uid) ?? []), w.def])
+  const starsOf = new Map<string, TitleDef[]>()
+  for (const w of titlesCurrent) for (const uid of w.userIds) starsOf.set(uid, [...(starsOf.get(uid) ?? []), w.def])
   const people = new Map(geral.map(e => [e.user_id, { name: e.display_name, avatar: e.avatar_url }]))
 
   // Ordem: questões → conceitos → dias estudados → sequência (sem taxa de acerto)
@@ -600,6 +632,12 @@ export function Leaderboard() {
 
                 {/* Nome + patente */}
                 <div className="flex-1 min-w-[150px]">
+                  {/* Estrelas: títulos que lidera nesta semana (ao vivo) */}
+                  {(starsOf.get(entry.user_id)?.length ?? 0) > 0 && (
+                    <div className="mb-0.5 leading-none">
+                      <TitleStars titles={starsOf.get(entry.user_id)!} size={13} />
+                    </div>
+                  )}
                   {isMe && editingName ? (
                     <div className="flex items-center gap-2 flex-wrap">
                       <input
