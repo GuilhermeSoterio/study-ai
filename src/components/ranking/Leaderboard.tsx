@@ -187,50 +187,107 @@ function WeeklyTitlesCard({ last, current, people, myId, onOpen }: {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        {data.winners.map(w => {
-          const holders = w.userIds.map(id => ({ id, ...(people.get(id) ?? { name: '—', avatar: null }) }))
-          const empty = holders.length === 0
+      {/* Tabela: colunas = quem tem título (mais títulos primeiro), linhas = títulos */}
+      {(() => {
+        const counts = new Map<string, number>()
+        for (const w of data.winners) for (const id of w.userIds) counts.set(id, (counts.get(id) ?? 0) + 1)
+        const holders = [...counts.entries()]
+          .map(([id, n]) => ({ id, n, ...(people.get(id) ?? { name: '—', avatar: null }) }))
+          .sort((x, y) => y.n - x.n || x.name.localeCompare(y.name))
+        const maxN = holders[0]?.n ?? 0
+
+        if (holders.length === 0) {
           return (
-            <div
-              key={w.def.id}
-              className="rounded-sm px-3 py-2.5 flex items-center gap-3 min-w-0"
-              style={{ background: empty ? 'transparent' : w.def.bg, border: `1px ${empty ? 'dashed' : 'solid'} ${empty ? 'rgb(var(--color-border))' : w.def.color + '55'}` }}
-              title={w.def.desc}
-            >
-              <span className={`text-[24px] leading-none shrink-0 ${empty ? 'opacity-40 grayscale' : ''}`}>{w.def.icon}</span>
-              <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-black leading-snug" style={{ color: empty ? 'rgb(var(--color-muted))' : w.def.color }}>
-                  {w.def.label}
-                </div>
-                {empty ? (
-                  <div className="text-[11px] text-dim leading-snug">{tab === 'last' ? 'Ninguém conquistou' : 'Ninguém ainda'} · {w.def.desc.toLowerCase()}</div>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
-                      {holders.map(h => (
-                        <button
-                          key={h.id}
-                          onClick={() => onOpen(h.id)}
-                          className="inline-flex items-center gap-1 text-[12px] font-bold text-text hover:underline min-w-0"
-                        >
-                          {h.avatar
-                            ? <img src={h.avatar} alt="" className="w-5 h-5 rounded-full object-cover shrink-0" />
-                            : <span className="w-5 h-5 rounded-full bg-surface3 shrink-0" />}
-                          <span className="truncate">{h.name}{h.id === myId ? ' (você)' : ''}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="text-[11px] text-muted leading-snug">{w.def.unit(w.value)}{w.detail ? ` de ${w.detail}` : ''}</div>
-                  </>
-                )}
-              </div>
+            <div className="text-[12px] text-muted py-6 text-center border border-dashed border-border rounded-sm">
+              {tab === 'last' ? 'Ninguém conquistou título nessa semana.' : 'Ninguém conquistou título ainda. Bora estudar! ⚔️'}
             </div>
           )
-        })}
-      </div>
-      {!anyWinner && tab === 'last' && (
-        <div className="text-[11px] text-dim">Os títulos aparecem quando alguém atinge o mínimo de cada critério.</div>
+        }
+
+        return (
+          <div className="overflow-x-auto -mx-1 px-1">
+            <table className="w-full border-separate" style={{ borderSpacing: 0 }}>
+              <thead>
+                <tr>
+                  <th className="sticky left-0 z-10 bg-surface text-left align-bottom pb-2 pr-3 min-w-[150px]">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-muted">Título</span>
+                  </th>
+                  {holders.map(h => {
+                    const lead = h.n === maxN
+                    return (
+                      <th key={h.id} className="align-bottom pb-2 px-1.5 min-w-[92px]">
+                        <button
+                          onClick={() => onOpen(h.id)}
+                          className="w-full flex flex-col items-center gap-1 rounded-sm py-1.5 hover:bg-surface2 transition-colors"
+                          title="Ver perfil"
+                        >
+                          <span className="relative">
+                            {h.avatar
+                              ? <img src={h.avatar} alt="" className="w-9 h-9 rounded-full object-cover"
+                                  style={{ boxShadow: lead ? '0 0 0 2px #d4a017' : undefined }} />
+                              : <span className="w-9 h-9 rounded-full bg-surface3 block" />}
+                            {lead && <span className="absolute -top-2 -right-1.5 text-[13px]">👑</span>}
+                          </span>
+                          <span className={`text-[11px] font-bold leading-tight truncate max-w-[88px] ${h.id === myId ? 'text-primary' : 'text-text'}`}>
+                            {h.name}{h.id === myId ? ' (você)' : ''}
+                          </span>
+                          <span className="text-[18px] font-black tabular-nums leading-none" style={{ color: lead ? '#d4a017' : 'rgb(var(--color-text))' }}>
+                            {h.n}
+                          </span>
+                          <span className="text-[9px] text-dim uppercase tracking-wider">{h.n === 1 ? 'título' : 'títulos'}</span>
+                        </button>
+                      </th>
+                    )
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {data.winners.map(w => {
+                  const empty = w.userIds.length === 0
+                  return (
+                    <tr key={w.def.id} title={w.def.desc}>
+                      <td className="sticky left-0 z-10 bg-surface border-t border-border/60 py-2 pr-3">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className={`text-[18px] leading-none shrink-0 ${empty ? 'opacity-40 grayscale' : ''}`}>{w.def.icon}</span>
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-black leading-tight" style={{ color: empty ? 'rgb(var(--color-muted))' : w.def.color }}>
+                              {w.def.label}
+                            </div>
+                            <div className="text-[10px] text-dim leading-tight">
+                              {empty ? (tab === 'last' ? 'ninguém conquistou' : 'ninguém ainda') : w.def.desc}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      {holders.map(h => {
+                        const has = w.userIds.includes(h.id)
+                        return (
+                          <td key={h.id} className="border-t border-border/60 py-2 px-1.5 text-center">
+                            {has ? (
+                              <span
+                                className="title-badge inline-flex flex-col items-center rounded-sm px-2 py-1 leading-tight"
+                                style={{ background: w.def.bg, color: w.def.color, border: `1px solid ${w.def.color}55` }}
+                                title={`${w.def.label}: ${w.def.unit(w.value)}${w.detail ? ` de ${w.detail}` : ''}`}
+                              >
+                                <span className="text-[14px] leading-none">{w.def.icon}</span>
+                                <span className="text-[10px] font-bold whitespace-nowrap mt-0.5">{w.def.unit(w.value)}</span>
+                              </span>
+                            ) : (
+                              <span className="text-dim text-[12px]">·</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )
+      })()}
+      {anyWinner && (
+        <div className="text-[10px] text-dim">Cada título exige um mínimo (passe o mouse no título para ver). Empates dividem o título.</div>
       )}
     </div>
   )
