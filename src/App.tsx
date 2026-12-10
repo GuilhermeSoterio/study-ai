@@ -20,6 +20,11 @@ export default function App() {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setBackendToken(session?.access_token ?? null)
       if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') loadAll()
+      // Sessão encerrada por fora (logout em outra aba, login expirado): volta ao
+      // login em vez de seguir com a tela aberta e as chamadas falhando.
+      if (event === 'SIGNED_OUT') {
+        useStore.setState({ userId: null, userEmail: null, sessions: [], flashcards: [], loaded: false, character: null })
+      }
     })
     return () => subscription.unsubscribe()
   }, [loadAll])

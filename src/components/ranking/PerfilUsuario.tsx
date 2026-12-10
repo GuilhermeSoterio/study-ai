@@ -362,7 +362,11 @@ export function PerfilUsuario() {
     setLoading(true)
     setError(null)
     supabase.rpc('get_user_profile', { p_user_id: profileId }).then(({ data, error }) => {
-      if (error) setError('Não foi possível carregar o perfil. Rode o SQL get_user_profile no Supabase.')
+      if (error) setError(
+        /not authenticated/i.test(error.message)
+          ? 'Sua sessão expirou. Saia e entre de novo para ver os perfis.'
+          : `Não foi possível carregar o perfil (${error.message}).`,
+      )
       else setData(data as ProfileData)
       setLoading(false)
     })
