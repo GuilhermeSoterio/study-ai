@@ -287,16 +287,25 @@ async function logFlashcard(data, config) {
 }
 
 // ── Encontra o bloco da questão subindo na árvore DOM ──
+// Número da questão no QC: "Q743", "Q4503263"... Questões antigas têm poucos
+// dígitos, então aceita qualquer tamanho quando o número está sozinho na linha
+// (cabeçalho da questão); no meio do texto exige 5+ dígitos para não confundir.
+const QID_LINE = /^\s*(Q\d+)\s*$/gm;
+const QID_INLINE = /Q\d{5,}/g;
+function questionIds(text) {
+  const ids = [...(text || '').matchAll(QID_LINE)].map(m => m[1]);
+  return ids.length ? ids : ((text || '').match(QID_INLINE) || []);
+}
+
 function findQuestionBlock(el) {
   let node = el;
   for (let i = 0; i < 15; i++) {
     if (!node || !node.parentElement) break;
     node = node.parentElement;
     const text = node.innerText || '';
-    if (!text.match(/Q\d{5,}/) || !(text.includes('Banca:') || text.includes('Ano:'))) continue;
+    if (!(text.includes('Banca:') || text.includes('Ano:'))) continue;
     // Retorna o menor container que tenha exatamente 1 Q-número (questão específica)
-    const qCount = (text.match(/Q\d{5,}/g) || []).length;
-    if (qCount === 1) return node;
+    if (questionIds(text).length === 1) return node;
   }
   return null;
 }
@@ -335,7 +344,7 @@ function extractQuestionText(block) {
   const beforeAlts = altIdx > 0 ? cleanText.slice(0, altIdx) : cleanText;
 
   // Extrai enunciado (antes das alternativas)
-  const metaPattern = /^Q\d{5,}|^Banca:|^Ano:|^Disciplina:|^Órgão:|^Prova:|^\d+$/;
+  const metaPattern = /^Q\d+$|^Banca:|^Ano:|^Disciplina:|^Órgão:|^Prova:|^\d+$/;
   const lines = beforeAlts.split('\n')
     .map(l => l.trim())
     .filter(l => l.length > 0 && !metaPattern.test(l));
@@ -425,9 +434,8 @@ function extractCorrectAnswer(block, selectedLetter, isCorrect) {
 function parseQuestionBlock(block, selectedLetter, isCorrect) {
   const text = block.innerText || '';
 
-  const qMatch = text.match(/Q(\d{5,})/);
-  if (!qMatch) return null;
-  const questionId = qMatch[0];
+  const questionId = questionIds(text)[0];
+  if (!questionId) return null;
 
   let disc = 'Não informada';
   let mat = 'Não informada';
