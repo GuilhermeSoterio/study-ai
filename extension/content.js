@@ -462,7 +462,8 @@ function parseQuestionBlock(block, selectedLetter, isCorrect) {
   }
 
   let banca = 'Não informada';
-  const bancaMatch = text.match(/Banca:\s*([^\s\n]+)/);
+  // Corta antes do próximo campo ("Banca: FCCÓrgão: ..." quando o texto vem colado)
+  const bancaMatch = text.match(/Banca:\s*(.+?)(?=\s*(?:Órgão|Orgão|Prova|Ano|Nível|Modalidade)\s*:|\n|$)/);
   if (bancaMatch) banca = bancaMatch[1].trim();
 
   const questionText = extractQuestionText(block);
@@ -639,15 +640,23 @@ function processBlock(block, isCorrect, selectedLetter) {
     return;
   }
   if (logged.has(data.questionId)) { showToast('📌 Questão já registrada no StudyBI!', '#7878a0'); return; }
+  // As duas estratégias (clique em Responder e observador) podem disparar juntas:
+  // marca a questão como "em andamento" na hora, antes do salvamento terminar.
+  if (pending.has(data.questionId)) return;
+  pending.add(data.questionId);
+  const done = () => pending.delete(data.questionId);
 
   if (!isCorrect) {
     showErrorModal(({ errorType, tema }) => {
-      logQuestion({ ...data, correct: false, errorType: errorType || null, tema: tema || null });
+      logQuestion({ ...data, correct: false, errorType: errorType || null, tema: tema || null }).finally(done);
     });
   } else {
-    logQuestion({ ...data, correct: true });
+    logQuestion({ ...data, correct: true }).finally(done);
   }
 }
+
+// Questões sendo registradas agora (evita salvar a mesma questão duas vezes).
+const pending = new Set();
 
 // ── Rastreia a alternativa selecionada ──
 let selectedOption = '';
@@ -715,7 +724,7 @@ const observer = new MutationObserver(mutations => {
       if (!isCorrect && !isWrong) continue;
 
       const data = parseQuestionBlock(block, '', isCorrect);
-      if (!data || logged.has(data.questionId)) continue;
+      if (!data || logged.has(data.questionId) || pending.has(data.questionId)) continue;
       processBlock(block, isCorrect);
     }
   }
