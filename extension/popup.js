@@ -39,7 +39,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 btnSaveDisc.addEventListener('click', async () => {
   const disc = discEl.value.trim();
   const mat  = matEl.value.trim();
-  if (!disc) { discStatusEl.innerHTML = '<span class="err">Informe a disciplina.</span>'; return; }
+  // Campos vazios = sem disciplina fixa: volta a usar a do próprio QConcursos.
+  if (!disc) {
+    await chrome.storage.local.remove(['disc', 'mat']);
+    discStatusEl.innerHTML = '<span class="ok">✓ Usando a disciplina do QConcursos</span>';
+    setTimeout(() => discStatusEl.textContent = '', 2500);
+    return;
+  }
   await chrome.storage.local.set({ disc, mat });
   discStatusEl.innerHTML = '<span class="ok">✓ Salvo!</span>';
   setTimeout(() => discStatusEl.textContent = '', 2000);
