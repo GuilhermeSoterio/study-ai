@@ -5,7 +5,7 @@ import { useStore } from '@/store'
 import { setBackendToken } from '@/lib/backendApi'
 import { Header }          from '@/components/layout/Header'
 import { Login }           from '@/components/layout/Login'
-import { TopMatsSidebar }  from '@/components/layout/TopMatsSidebar'
+import { RankingSidebar }  from '@/components/layout/RankingSidebar'
 import { ErrorBoundary }   from '@/components/ui/ErrorBoundary'
 import { Toasts }          from '@/components/ui/Toast'
 import { LoadingScreen }   from '@/components/ui/LoadingScreen'
@@ -45,7 +45,7 @@ export default function App() {
           </ErrorBoundary>
         </main>
         <aside className="hidden xl:block w-[200px] shrink-0 sticky top-6 max-h-[calc(100vh-48px)] overflow-y-auto pb-6">
-          <TopMatsSidebar />
+          <RankingSidebar />
         </aside>
       </div>
       <Toasts />

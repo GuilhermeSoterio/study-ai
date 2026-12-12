@@ -7,7 +7,7 @@ import { DailyChart } from './DashboardCharts'
 import { KpiPanel } from './KpiPanel'
 import { BattleMap } from './BattleMap'
 import { OperationMode } from './OperationMode'
-import { MoralBar } from './MoralBar'
+import { DailyRing } from './DailyRing'
 import { SeasonScope } from '@/lib/seasonScope'
 import { CURRENT_SEASON } from '@/lib/seasons'
 
@@ -50,7 +50,7 @@ function DashboardContent() {
             ● Status do Personagem
           </div>
           <GoalCard />
-          <MoralBar />
+          <DailyRing />
         </div>
 
         {/* CENTER — Mapa de Batalha */}

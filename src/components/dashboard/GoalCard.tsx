@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
 import { supabase } from '@/lib/supabase'
 import { useStats } from '@/hooks/useStats'
-import { useMoral } from '@/hooks/useMoral'
 import { useRank } from '@/hooks/useRank'
 
 const MILESTONES = [100, 250, 500, 750, 1000]
@@ -24,7 +23,6 @@ function useMyAvatar(): string | null {
 export function GoalCard() {
   const config = useStore(s => s.config)
   const { total, goalPct } = useStats()
-  const moral = useMoral()
   const rank  = useRank()
   const avatar = useMyAvatar()
   const [photoOk, setPhotoOk] = useState(true)
@@ -91,11 +89,6 @@ export function GoalCard() {
             >
               {rank.subLevel} · {rank.subLabel}
             </span>
-            {moral.isCollapsed && (
-              <span className="text-[9px] font-black text-danger bg-danger/10 border border-danger/30 px-1.5 py-0.5 rounded uppercase tracking-wide animate-pulse">
-                ▼ Rebaixado
-              </span>
-            )}
           </div>
 
           <div
