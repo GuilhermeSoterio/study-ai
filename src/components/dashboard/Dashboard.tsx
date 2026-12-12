@@ -1,14 +1,12 @@
 import { useStats } from '@/hooks/useStats'
-import { TIPS } from '@/lib/constants'
 import { GoalCard } from './GoalCard'
 import { StatCard } from './StatCard'
 import { Heatmap } from './Heatmap'
 import { DailyChart } from './DashboardCharts'
 import { KpiPanel } from './KpiPanel'
 import { BattleMap } from './BattleMap'
-import { OperationMode } from './OperationMode'
-import { DailyRing } from './DailyRing'
 import { EditalCoverage } from './EditalCoverage'
+import { TodayHero } from './TodayHero'
 import { SeasonScope } from '@/lib/seasonScope'
 import { CURRENT_SEASON } from '@/lib/seasons'
 
@@ -34,68 +32,35 @@ function SeasonBadge() {
 }
 
 function DashboardContent() {
-  const { total, correct, errors, streak, bestStreak, weekTotal, monthTotal } = useStats()
-  const tip = TIPS[Math.floor(Date.now() / 86400000) % TIPS.length]
+  const { total, correct, weekTotal, monthTotal } = useStats()
+  const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0
 
   return (
     <div className="space-y-3">
 
       <SeasonBadge />
 
-      {/* ── COCKPIT ─────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_2fr] gap-3 items-start">
+      {/* ── HOJE: ponto focal ───────────────────────────────────────────────── */}
+      <TodayHero />
 
-        {/* LEFT — Status do Personagem */}
-        <div className="space-y-3">
-          <div className="font-display font-bold text-muted uppercase px-0.5" style={{ fontSize: 11, letterSpacing: '0.22em' }}>
-            ● Status do Personagem
-          </div>
-          <GoalCard />
-          <DailyRing />
-        </div>
-
-        {/* CENTER — Mapa de Batalha */}
-        <div className="space-y-3">
-          <div className="font-display font-bold text-muted uppercase px-0.5" style={{ fontSize: 11, letterSpacing: '0.22em' }}>
-            ● Mapa de Batalha
-          </div>
-          <OperationMode />
-          <div className="bg-surface2 border border-border rounded-card px-4 py-2.5 text-[12px] text-muted flex gap-2 items-start">
-            <span>💡</span>
-            <span>{tip}</span>
-          </div>
-          <BattleMap />
-        </div>
-
+      {/* ── PATENTE + MATÉRIAS ──────────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_2fr] gap-3 items-start">
+        <GoalCard />
+        <BattleMap />
       </div>
 
       {/* ── COBERTURA DO EDITAL ─────────────────────────────────────────────── */}
       <EditalCoverage />
 
-      {/* ── STATS ROW ───────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* ── NÚMEROS DA TEMPORADA ───────────────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <StatCard
-          label="🔥 Streak"
-          value={streak}
-          sub={bestStreak > 0 ? `Recorde: ${bestStreak}d` : undefined}
-          color="text-orange-400"
+          label="🎯 Acerto"
+          value={`${accuracy}%`}
+          sub={total > 0 ? `${correct.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} questões` : undefined}
         />
-        <StatCard
-          label="❌ Erros total"
-          value={errors}
-          sub={total > 0 ? `${Math.round(((total - correct) / total) * 100)}% de erro` : undefined}
-          color="text-danger"
-        />
-        <StatCard
-          label="📅 Semana"
-          value={weekTotal}
-          color="text-accent"
-        />
-        <StatCard
-          label="📆 Mês"
-          value={monthTotal}
-          color="text-success"
-        />
+        <StatCard label="📅 Semana" value={weekTotal} sub="questões nesta semana" />
+        <StatCard label="📆 Mês"    value={monthTotal} sub="questões neste mês" />
       </div>
 
       {/* ── ANÁLISE ─────────────────────────────────────────────────────────── */}

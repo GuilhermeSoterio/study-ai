@@ -4,10 +4,10 @@ interface Props {
   label: string
   value: string | number
   sub?: string
-  color: string
+  color?: string
 }
 
-export function StatCard({ label, value, sub, color }: Props) {
+export function StatCard({ label, value, sub, color = 'text-text' }: Props) {
   return (
     <Card>
       <CardLabel>{label}</CardLabel>

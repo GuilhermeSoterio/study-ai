@@ -14,9 +14,9 @@ function fmtBaseline(date: string) {
 type Status = 'consolidada' | 'instavel' | 'pressao'
 
 const STATUS_LABEL: Record<Status, { label: string; sublabel: string }> = {
-  consolidada: { label: 'Ouro Forjado',  sublabel: '> 70%'  },
-  instavel:    { label: 'Temperando',    sublabel: '50–70%' },
-  pressao:     { label: 'Ferro Bruto',   sublabel: '< 50%'  },
+  consolidada: { label: 'Forte',       sublabel: '> 70%'  },
+  instavel:    { label: 'Em evolução', sublabel: '50–70%' },
+  pressao:     { label: 'Atenção',     sublabel: '< 50%'  },
 }
 
 function getStatus(taxa: number): Status {
@@ -257,7 +257,7 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
       {isHot && (
         <div
           className="absolute -top-2 -right-2 text-[13px] leading-none z-10 select-none"
-          title="Alvo sugerido — ataque agora"
+          title="Prioridade: a matéria que mais rende estudar agora"
         >
           🔥
         </div>
@@ -295,7 +295,7 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
             boxShadow:   '0 0 8px rgba(192,57,43,0.55)',
             animation:   'vuln-pulse 1.6s ease-in-out infinite',
           }}
-          title={`Protocolo de Limpeza — ${node.errorsRemaining} erro${node.errorsRemaining !== 1 ? 's' : ''} detectado${node.errorsRemaining !== 1 ? 's' : ''}`}
+          title={`Revisar erros: ${node.errorsRemaining} erro${node.errorsRemaining !== 1 ? 's' : ''} acumulado${node.errorsRemaining !== 1 ? 's' : ''}. Acerte a revisão para limpá-los da sua taxa`}
         >
           ☢
         </button>
@@ -314,7 +314,7 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
             </div>
             <div style={{ color: 'rgba(165,150,125,0.80)' }}>{node.correct}/{node.total} questões</div>
             {node.baseline && <div className="text-[10px] mt-0.5" style={{ color: 'rgba(245,208,107,0.90)' }}>⟲ Ciclo desde {fmtBaseline(node.baseline)}</div>}
-            {isHot && <div className="text-[10px] mt-0.5" style={{ color: '#ff9060' }}>🔥 Alvo prioritário</div>}
+            {isHot && <div className="text-[10px] mt-0.5" style={{ color: '#ff9060' }}>🔥 Prioridade</div>}
             {node.isPurgeable && <div className="text-[10px] mt-0.5" style={{ color: 'rgba(240,140,110,0.90)' }}>☢ Protocolo de Limpeza disponível</div>}
           </div>
           <div className="w-2 h-2 rotate-45 mx-auto -mt-1" style={{ background: '#1c1a2a' }} />
@@ -410,21 +410,21 @@ function Legend() {
       </div>
       <div className="flex items-center gap-1.5">
         <div className="w-2.5 h-2.5 rounded-sm" style={{ background: 'linear-gradient(135deg, #1c1a2a, #24203c)' }} />
-        <span className="text-[10px] text-muted">Ferro bruto</span>
+        <span className="text-[10px] text-muted">Atenção (&lt;50%)</span>
       </div>
       <div className="flex items-center gap-1.5">
         <div className="w-2.5 h-2.5 rounded-sm" style={{ background: 'linear-gradient(135deg, #4a3a10, #d4a01788)' }} />
-        <span className="text-[10px] text-muted">Temperando</span>
+        <span className="text-[10px] text-muted">Em evolução (50–70%)</span>
       </div>
       <div className="flex items-center gap-1.5">
         <div className="w-2.5 h-2.5 rounded-sm" style={{ background: 'linear-gradient(135deg, #d4a017, #f5d06b)' }} />
-        <span className="text-[10px] text-muted">Ouro forjado</span>
+        <span className="text-[10px] text-muted">Forte (&gt;70%)</span>
       </div>
       <div className="flex items-center gap-1.5">
         <span className="text-[11px]">🔥</span>
-        <span className="text-[10px] text-muted font-bold">Alvo prioritário</span>
+        <span className="text-[10px] text-muted font-bold">Prioridade</span>
       </div>
-      <span className="text-[10px] text-dim">· bloco ∝ volume</span>
+      <span className="text-[10px] text-dim">· bloco maior = mais questões</span>
     </div>
   )
 }
@@ -504,24 +504,24 @@ export function BattleMap() {
         {/* Header */}
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[13px] font-bold text-text">🗺️ Mapa de Frentes</span>
+            <span className="text-[13px] font-bold text-text">🗺️ Suas matérias</span>
             <SeasonPicker value={seasonId} onChange={id => { setSeasonId(id); setViewMode('ciclo') }} />
             {ferros > 0 && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full"
-                style={{ background: 'rgba(72,68,92,0.35)', color: 'rgba(165,150,200,0.9)', border: '1px solid rgba(90,85,115,0.5)' }}>
-                {ferros} ferro bruto
+                style={{ background: 'rgb(var(--color-surface3))', color: 'rgb(var(--color-text))', border: '1px solid rgb(var(--color-border))' }}>
+                {ferros} em atenção
               </span>
             )}
             {ouros > 0 && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full"
-                style={{ background: 'rgba(212,160,23,0.12)', color: 'rgba(245,208,107,0.95)', border: '1px solid rgba(212,160,23,0.35)' }}>
-                {ouros} ouro forjado
+                style={{ background: 'rgba(212,160,23,0.14)', color: '#a77a07', border: '1px solid rgba(212,160,23,0.45)' }}>
+                {ouros} {ouros === 1 ? 'forte' : 'fortes'}
               </span>
             )}
             {alertCount > 0 && (
               <span className="text-[10px] font-black px-2 py-0.5 rounded-full"
                 style={{ background: 'rgba(192,57,43,0.15)', color: 'rgba(240,140,110,0.95)', border: '1px solid rgba(192,57,43,0.40)', animation: 'vuln-pulse 1.6s ease-in-out infinite' }}>
-                ☢ {alertCount} alerta{alertCount !== 1 ? 's' : ''}
+                ☢ {alertCount} com erros para revisar
               </span>
             )}
             {hasResets && (

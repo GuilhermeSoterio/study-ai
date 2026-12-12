@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useStore } from '@/store'
 import { isDue, dueCount, calcNextDue } from '@/lib/srs'
 import type { Conceito } from '@/types'
@@ -1034,7 +1035,9 @@ function TabNovo() {
 
 export function Conceitos() {
   const conceitos = useStore(s => s.conceitos)
-  const [tab, setTab] = useState<Tab>('novo')
+  // O painel pode abrir direto numa aba (ex.: "Revisar N conceitos")
+  const initialTab = (useLocation().state as { tab?: Tab } | null)?.tab
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'novo')
   const due = dueCount(conceitos)
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [

@@ -163,7 +163,7 @@ function KpiCard({ kpi, target, onSetTarget, medal, baseline, onReset, onUndo }:
         <div className="flex justify-between text-[10px] text-muted">
           <span>{kpi.correct}/{kpi.total} questões</span>
           <span className={reached ? 'text-success font-bold' : 'text-muted'}>
-            {reached ? '✓ Meta atingida' : `faltam ${gap}pp`}
+            {reached ? '✓ Meta atingida' : `faltam ${gap} ${gap === 1 ? 'ponto' : 'pontos'}`}
           </span>
         </div>
       </div>

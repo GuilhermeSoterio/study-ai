@@ -70,24 +70,15 @@ export function GoalCard() {
             >
               {rank.insig}
             </span>
-            {/* Sub-level badge */}
+            {/* Estágio dentro da patente (1 a 3) */}
             <span
-              className="font-display font-bold text-[8px] tracking-widest px-1.5 py-0.5 rounded-sm uppercase"
-              style={{
-                background: rank.subLevel === 'N3'
-                  ? 'rgba(212,160,23,0.18)'
-                  : rank.subLevel === 'N2'
-                  ? 'rgba(74,124,89,0.15)'
-                  : 'rgb(var(--color-surface3))',
-                color: rank.subLevel === 'N3'
-                  ? 'rgba(245,208,107,0.95)'
-                  : rank.subLevel === 'N2'
-                  ? 'rgba(106,180,120,0.9)'
-                  : 'rgb(var(--color-dim))',
-                border: `1px solid ${rank.subLevel === 'N3' ? 'rgba(212,160,23,0.35)' : rank.subLevel === 'N2' ? 'rgba(74,124,89,0.30)' : 'rgb(var(--color-border))'}`,
-              }}
+              className="text-[10px] font-bold px-1.5 py-0.5 rounded-sm"
+              style={rank.subLevel === 'N3'
+                ? { background: 'rgba(212,160,23,0.16)', color: '#b8860b', border: '1px solid rgba(212,160,23,0.4)' }
+                : { background: 'rgb(var(--color-surface3))', color: 'rgb(var(--color-muted))', border: '1px solid rgb(var(--color-border))' }}
+              title="Cada patente tem 3 estágios; ao completar o 3º você sobe de patente"
             >
-              {rank.subLevel} · {rank.subLabel}
+              Estágio {rank.subLevel.slice(1)}/3
             </span>
           </div>
 
@@ -104,8 +95,8 @@ export function GoalCard() {
         </div>
 
         {/* % meta — indicador secundário */}
-        <div className="text-right shrink-0">
-          <div className="text-[24px] font-black tabular-nums leading-none" style={{ color: rank.color }}>
+        <div className="text-right shrink-0" title="Quanto da meta de questões da temporada você já fez">
+          <div className="text-[24px] font-black tabular-nums leading-none text-text">
             {goalPct}%
           </div>
           <div className="text-[9px] text-muted mt-0.5 uppercase tracking-wider">da meta</div>
@@ -114,17 +105,12 @@ export function GoalCard() {
 
       {/* ── Contador de questões — secundário ───────────────────── */}
       <div className="flex items-baseline gap-1.5">
-        <span className="text-[36px] font-black leading-none gradient-text tabular-nums">
+        <span className="text-[36px] font-black leading-none text-text tabular-nums">
           {total.toLocaleString()}
         </span>
         <span className="text-[12px] text-muted">
           de {config.big_goal.toLocaleString()} questões
         </span>
-        {pace > 0 && (
-          <span className="ml-auto text-[10px] text-muted shrink-0">
-            {pace}q/dia
-          </span>
-        )}
       </div>
 
       {/* ── Barra de progresso total ─────────────────────────────── */}
@@ -148,6 +134,12 @@ export function GoalCard() {
           ))}
         </div>
       </div>
+
+      {pace > 0 && (
+        <div className="text-[11px] text-muted">
+          Ritmo para bater a meta até 31/12: <strong className="text-text">{pace} questões por dia</strong>
+        </div>
+      )}
 
       {/* ── Progresso dentro da patente atual ───────────────────── */}
       {rank.next && (

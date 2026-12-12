@@ -13,11 +13,11 @@ function volumeLevel(count: number) {
 }
 
 const LEVEL_COLORS = [
-  '#e2e8f0',           // 0 – nenhuma atividade
-  'rgba(74,124,89,0.25)',
-  'rgba(74,124,89,0.50)',
-  'rgba(74,124,89,0.75)',
-  '#4a7c59',           // 4 – alta atividade
+  'rgb(var(--color-surface3))', // 0 – nenhuma atividade (acompanha o tema)
+  'rgba(200,32,47,0.25)',
+  'rgba(200,32,47,0.50)',
+  'rgba(200,32,47,0.75)',
+  '#c8202f',           // 4 – alta atividade
 ]
 
 const ELITE_COLOR  = '#d4a017'
@@ -54,14 +54,14 @@ export function Heatmap() {
         <div className="flex items-center gap-3 text-[10px] text-muted">
           <div className="flex items-center gap-1">
             <div className="w-2.5 h-2.5 rounded-[2px]" style={{ background: LEVEL_COLORS[4] }} />
-            Volume
+            Questões no dia
           </div>
           <div className="flex items-center gap-1">
             <div
               className="w-2.5 h-2.5 rounded-[2px]"
               style={{ background: ELITE_COLOR, border: `1px solid ${ELITE_BORDER}` }}
             />
-            Elite ≥{ELITE_TAXA}% · ≥{ELITE_MIN_Q}q
+            Dia de elite ({ELITE_TAXA}%+ de acerto, {ELITE_MIN_Q}+ questões)
           </div>
         </div>
       </div>

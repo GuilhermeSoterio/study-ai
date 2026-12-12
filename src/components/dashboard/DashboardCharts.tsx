@@ -54,7 +54,7 @@ export function DailyChart() {
     }
     return {
       labels,
-      datasets: [{ data: values, backgroundColor: '#4a7c59', borderRadius: 4, hoverBackgroundColor: '#3a6648' }],
+      datasets: [{ data: values, backgroundColor: '#c8202f', borderRadius: 4, hoverBackgroundColor: '#9a1622' }],
     }
   }, [sessionStats])
 
