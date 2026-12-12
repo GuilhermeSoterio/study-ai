@@ -488,7 +488,6 @@ export function PerfilUsuario() {
           <div className="bg-surface border border-border rounded-card p-4 space-y-2">
             <div className="text-[11px] font-black uppercase tracking-widest text-muted">Material de estudo</div>
             {([
-              ['Flashcards', counts.flashcards],
               ['Conceitos',  counts.conceitos],
               ['EloCards',   counts.rank_cards],
             ] as const).map(([label, n]) => (

@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useStore } from '@/store'
 import { isDue, calcNextDue } from '@/lib/srs'
-import type { Flashcard } from '@/types'
+import type { Conceito } from '@/types'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,22 +37,22 @@ function AnimCounter({ to, duration = 800 }: { to: number; duration?: number }) 
 // ── Inline card view ──────────────────────────────────────────────────────────
 
 function InlineCardView({ card, onRate }: {
-  card:   Flashcard
+  card:   Conceito
   onRate: (r: 1 | 2 | 3, correct: boolean) => void
 }) {
   const [flipped,  setFlipped]  = useState(false)
   const [acertou,  setAcertou]  = useState<boolean | null>(null)
   const [editing,  setEditing]  = useState(false)
-  const [editQ,    setEditQ]    = useState(card.q)
-  const [editA,    setEditA]    = useState(card.a)
-  const updateFlashcard = useStore(s => s.updateFlashcard)
+  const [editQ,    setEditQ]    = useState(card.titulo)
+  const [editA,    setEditA]    = useState(card.conteudo)
+  const updateConceito = useStore(s => s.updateConceito)
 
-  function openEdit() { setEditQ(card.q); setEditA(card.a); setEditing(true) }
+  function openEdit() { setEditQ(card.titulo); setEditA(card.conteudo); setEditing(true) }
 
   function saveEdit() {
-    const q = editQ.trim(); const a = editA.trim()
-    if (!q || !a) return
-    updateFlashcard(card.id, { q, a })
+    const titulo = editQ.trim(); const conteudo = editA.trim()
+    if (!titulo || !conteudo) return
+    updateConceito(card.id, { titulo, conteudo })
     setEditing(false)
   }
 
@@ -60,11 +60,11 @@ function InlineCardView({ card, onRate }: {
     return (
       <div className="rounded-xl p-4 space-y-3" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)' }}>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'rgba(165,150,125,0.80)' }}>Editar flashcard</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'rgba(165,150,125,0.80)' }}>Editar conceito</span>
           <button onClick={() => setEditing(false)} className="text-[13px] opacity-50 hover:opacity-100 transition-opacity" style={{ color: 'rgba(238,228,208,0.90)' }}>✕</button>
         </div>
         <div className="space-y-1">
-          <div className="text-[9px] uppercase tracking-wider font-bold" style={{ color: 'rgba(165,150,125,0.65)' }}>Pergunta</div>
+          <div className="text-[9px] uppercase tracking-wider font-bold" style={{ color: 'rgba(165,150,125,0.65)' }}>Conceito</div>
           <textarea
             value={editQ} onChange={e => setEditQ(e.target.value)} rows={5}
             className="w-full rounded-lg px-3 py-2 text-[11px] resize-y outline-none"
@@ -72,7 +72,7 @@ function InlineCardView({ card, onRate }: {
           />
         </div>
         <div className="space-y-1">
-          <div className="text-[9px] uppercase tracking-wider font-bold" style={{ color: 'rgba(165,150,125,0.65)' }}>Resposta</div>
+          <div className="text-[9px] uppercase tracking-wider font-bold" style={{ color: 'rgba(165,150,125,0.65)' }}>Explicação</div>
           <textarea
             value={editA} onChange={e => setEditA(e.target.value)} rows={3}
             className="w-full rounded-lg px-3 py-2 text-[11px] resize-y outline-none"
@@ -108,7 +108,7 @@ function InlineCardView({ card, onRate }: {
           style={{ color: 'rgba(165,150,125,0.50)', background: 'transparent' }}
           onMouseEnter={e => (e.currentTarget.style.color = 'rgba(238,228,208,0.90)')}
           onMouseLeave={e => (e.currentTarget.style.color = 'rgba(165,150,125,0.50)')}
-          title="Editar flashcard"
+          title="Editar conceito"
         >
           ✏
         </button>
@@ -129,8 +129,11 @@ function InlineCardView({ card, onRate }: {
               <div className="text-[9px] font-bold tracking-wider uppercase" style={{ color: 'rgba(165,150,125,0.65)' }}>
                 {card.disc} › {card.mat}
               </div>
-              <div className="text-[12px] leading-relaxed font-medium whitespace-pre-wrap" style={{ color: 'rgba(238,228,208,0.90)' }}>
-                {card.q}
+              <div className="text-[13px] leading-relaxed font-bold whitespace-pre-wrap" style={{ color: 'rgba(238,228,208,0.90)' }}>
+                {card.titulo}
+              </div>
+              <div className="text-[10px] leading-snug" style={{ color: 'rgba(165,150,125,0.60)' }}>
+                Explique de cabeça antes de revelar.
               </div>
               <div className="text-[10px] text-center mt-auto pt-1" style={{ color: 'rgba(165,150,125,0.45)' }}>
                 Clique para revelar
@@ -143,13 +146,13 @@ function InlineCardView({ card, onRate }: {
               style={{ gridArea: '1/1', backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', transform: 'rotateY(180deg)', background: 'rgba(74,124,89,0.10)', border: '1px solid rgba(74,124,89,0.32)' }}
             >
               <div className="text-[9px] font-bold tracking-wider uppercase" style={{ color: 'rgba(106,180,120,0.70)' }}>
-                Resposta
+                Explicação
               </div>
               <div className="text-[12px] leading-relaxed whitespace-pre-wrap" style={{ color: 'rgba(238,228,208,0.90)' }}>
-                {card.a}
+                {card.conteudo}
               </div>
               <div className="text-[10px] text-center mt-auto pt-1" style={{ color: 'rgba(165,150,125,0.45)' }}>
-                Você acertou?
+                Você lembrou?
               </div>
             </div>
           </div>
@@ -165,7 +168,7 @@ function InlineCardView({ card, onRate }: {
             className="py-3 rounded-lg flex items-center justify-center gap-2 font-bold text-[12px] transition-all hover:brightness-125 active:scale-95"
             style={{ background: 'rgba(74,124,89,0.18)', border: '1px solid rgba(74,124,89,0.55)', color: 'rgba(160,220,180,0.95)' }}
           >
-            ✓ Acertei
+            ✓ Lembrei
           </button>
           <button
             type="button"
@@ -173,7 +176,7 @@ function InlineCardView({ card, onRate }: {
             className="py-3 rounded-lg flex items-center justify-center gap-2 font-bold text-[12px] transition-all hover:brightness-125 active:scale-95"
             style={{ background: 'rgba(192,57,43,0.16)', border: '1px solid rgba(192,57,43,0.50)', color: 'rgba(240,100,80,0.95)' }}
           >
-            ✗ Errei
+            ✗ Não lembrei
           </button>
         </div>
       )}
@@ -208,64 +211,39 @@ function InlineCardView({ card, onRate }: {
   )
 }
 
-// ── Painel de flashcards ──────────────────────────────────────────────────────
+// ── Painel de conceitos ───────────────────────────────────────────────────────
 
-function FlashcardPanel({ disc, mat, onAnswer, onAllDone }: {
+// Fila do desafio: conceitos vencidos da matéria > vencidos da disciplina >
+// qualquer da matéria > qualquer da disciplina (para o desafio nunca travar).
+function buildQueue(all: Conceito[], disc: string, mat: string): { cards: Conceito[]; label: string } {
+  const byMat  = all.filter(c => c.disc === disc && c.mat === mat)
+  const byDisc = all.filter(c => c.disc === disc)
+  const due    = (cs: Conceito[]) => cs.filter(c => isDue(c.reviews))
+  if (due(byMat).length  > 0) return { cards: due(byMat),  label: `${mat} · para revisar` }
+  if (due(byDisc).length > 0) return { cards: due(byDisc), label: `${disc} · para revisar` }
+  if (byMat.length  > 0)      return { cards: byMat,       label: mat }
+  return { cards: byDisc, label: disc }
+}
+
+function ConceitoPanel({ disc, mat, onAnswer, onAllDone }: {
   disc:       string
   mat:        string
   onAnswer?:  (correct: boolean) => void
   onAllDone?: () => void
 }) {
-  const allCards        = useStore(s => s.flashcards)
-  const sessions        = useStore(s => s.sessions)
-  const updateFlashcard = useStore(s => s.updateFlashcard)
+  const allConceitos   = useStore(s => s.conceitos)
+  const updateConceito = useStore(s => s.updateConceito)
 
+  // Fila fixada ao abrir: revisar um conceito muda o vencimento, e com a fila
+  // "viva" o mesmo card poderia voltar ou a fila mudar de matéria no meio.
+  const [initial] = useState(() => buildQueue(allConceitos, disc, mat))
   const [done, setDone] = useState(0)
 
-  const wrongQIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const s of sessions) {
-      if (s.correct === 0 && s.source === 'QConcursos') {
-        const m = s.id.match(/Q\d{5,}/)
-        if (m) ids.add(m[0])
-      }
-    }
-    return ids
-  }, [sessions])
-
-  const isWrong = useMemo(() => (c: Flashcard) => {
-    if (c.correct === false) return true
-    const m = c.id.match(/Q\d{5,}/)
-    return m ? wrongQIds.has(m[0]) : false
-  }, [wrongQIds])
-
-  const queue = useMemo(() => {
-    const wrongDue = (cards: Flashcard[]) => cards.filter(c => isDue(c.reviews) && isWrong(c))
-    const anyDue   = (cards: Flashcard[]) => cards.filter(c => isDue(c.reviews))
-    const active   = allCards.filter(c => !c.ignored)
-    const byMat    = active.filter(c => c.disc === disc && c.mat === mat)
-    const byDisc   = active.filter(c => c.disc === disc)
-    // Prioridade: errados da matéria > todos da matéria > errados da disc > todos da disc
-    if (wrongDue(byMat).length > 0)  return wrongDue(byMat)
-    if (anyDue(byMat).length > 0)    return anyDue(byMat)
-    if (wrongDue(byDisc).length > 0) return wrongDue(byDisc)
-    return anyDue(byDisc)
-  }, [allCards, disc, mat, isWrong])
+  const queue = initial.cards.slice(done).map(c => allConceitos.find(x => x.id === c.id) ?? c)
+  const contextLabel = initial.label
 
   const card  = queue[0] ?? null
-  const total = queue.length + done
-
-  const contextLabel = useMemo(() => {
-    const wrongDue = (cards: Flashcard[]) => cards.some(c => isDue(c.reviews) && isWrong(c))
-    const anyDue   = (cards: Flashcard[]) => cards.some(c => isDue(c.reviews))
-    const active   = allCards.filter(c => !c.ignored)
-    const byMat    = active.filter(c => c.disc === disc && c.mat === mat)
-    const byDisc   = active.filter(c => c.disc === disc)
-    if (wrongDue(byMat))  return `${mat} · erros`
-    if (anyDue(byMat))    return `${mat}`
-    if (wrongDue(byDisc)) return `${disc} · erros`
-    return disc
-  }, [allCards, disc, mat, isWrong])
+  const total = initial.cards.length
 
   // Avisa o pai quando todos os cards foram respondidos
   useEffect(() => {
@@ -275,7 +253,7 @@ function FlashcardPanel({ disc, mat, onAnswer, onAllDone }: {
   function handleRate(rating: 1 | 2 | 3, correct: boolean) {
     if (!card) return
     const nextDue = calcNextDue(card.reviews, rating)
-    updateFlashcard(card.id, { reviews: [...card.reviews, { ts: Date.now(), rating, nextDue }] })
+    updateConceito(card.id, { reviews: [...card.reviews, { ts: Date.now(), rating, nextDue }] })
     setDone(n => n + 1)
     onAnswer?.(correct)
   }
@@ -290,10 +268,10 @@ function FlashcardPanel({ disc, mat, onAnswer, onAllDone }: {
       >
         <div className="text-[32px]">🎉</div>
         <div className="font-black text-[14px] tracking-wider" style={{ color: 'rgba(160,220,180,0.90)' }}>
-          {done} card{done !== 1 ? 's' : ''} revisado{done !== 1 ? 's' : ''}!
+          {done} conceito{done !== 1 ? 's' : ''} revisado{done !== 1 ? 's' : ''}!
         </div>
         <div className="text-[10px]" style={{ color: 'rgba(165,150,125,0.65)' }}>
-          Todos os flashcards desta sessão concluídos.
+          Todos os conceitos desta sessão concluídos.
         </div>
       </div>
     )
@@ -316,7 +294,7 @@ function FlashcardPanel({ disc, mat, onAnswer, onAllDone }: {
       >
         <div className="min-w-0">
           <div className="font-bold text-[11px] tracking-[0.18em] uppercase" style={{ color: 'rgba(160,220,180,0.90)' }}>
-            📇 Flashcards
+            🧠 Conceitos
           </div>
           <div className="text-[10px] mt-0.5 truncate" style={{ color: 'rgba(165,150,125,0.70)' }}>
             {contextLabel} · {queue.length} restante{queue.length !== 1 ? 's' : ''}
@@ -369,7 +347,7 @@ function DualLayout({ purgeCard, disc, mat, onAnswer, onAllDone }: {
   return (
     <div className="flex flex-col lg:flex-row items-start justify-center gap-4 w-full my-auto" style={{ maxWidth: 980 }}>
       <div className="w-full max-w-md flex-shrink-0">{purgeCard}</div>
-      <FlashcardPanel disc={disc} mat={mat} onAnswer={onAnswer} onAllDone={onAllDone} />
+      <ConceitoPanel disc={disc} mat={mat} onAnswer={onAnswer} onAllDone={onAllDone} />
     </div>
   )
 }
@@ -471,13 +449,13 @@ export function ProtocoloLimpeza({ target, onClose }: {
                   {detected} questão{detected !== 1 ? 'ões' : ''} crítica{detected !== 1 ? 's' : ''} detectada{detected !== 1 ? 's' : ''}
                 </div>
                 <div className="text-[10px] mt-0.5 leading-snug" style={{ color: 'rgba(165,150,125,0.80)' }}>
-                  Revise os flashcards ao lado e marque se acertou ou errou cada um.
+                  Revise os conceitos ao lado e marque se lembrou ou não de cada um.
                 </div>
               </div>
             </div>
 
             <div className="text-[10px] leading-relaxed text-center" style={{ color: 'rgba(165,150,125,0.70)' }}>
-              Mínimo de 80% de acertos nos flashcards para executar a{' '}
+              Mínimo de 80% de acertos nos conceitos para executar a{' '}
               <span style={{ color: 'rgba(212,160,23,0.90)' }}>Anulação de Dano</span>.
             </div>
 
@@ -513,11 +491,11 @@ export function ProtocoloLimpeza({ target, onClose }: {
           <div className="px-6 py-5 space-y-5">
             <div className="text-center space-y-1">
               <div className="font-display font-black text-[15px] tracking-wider" style={{ color: 'rgba(238,228,208,0.90)' }}>
-                Resolva os flashcards
+                Revise os conceitos
               </div>
               <div className="font-black text-[20px]" style={{ color: 'rgba(245,208,107,0.95)' }}>{mat}</div>
               <div className="text-[10px] tracking-wider" style={{ color: 'rgba(165,150,125,0.70)' }}>
-                revire cada card e marque se acertou ou errou →
+                explique de cabeça, revele e marque se lembrou →
               </div>
             </div>
 
@@ -572,7 +550,7 @@ export function ProtocoloLimpeza({ target, onClose }: {
             </div>
 
             <div className="text-[10px] leading-relaxed text-center" style={{ color: 'rgba(165,150,125,0.55)' }}>
-              O resultado é registrado automaticamente ao responder os flashcards →
+              O resultado é registrado automaticamente ao responder os conceitos →
             </div>
           </div>
         </div>

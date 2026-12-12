@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   House, BookOpen, ChartLineUp, Sword,
-  SquaresFour, Sparkle, NotePencil, Notebook,
+  SquaresFour, Notebook,
   MagnifyingGlass, CalendarBlank, ChartBar,
-  Stack, BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Target, Trophy, Brain, Lightning, ListChecks,
+  BookBookmark, Medal, UserCircle,
+  Sun, Moon, SignOut, Trophy, Brain, Lightning, ListChecks,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
@@ -31,11 +31,8 @@ const GROUPS: Group[] = [
     label: 'Estudo',
     Icon: BookOpen,
     items: [
-      { path: '/foco',      label: 'Modo Foco', Icon: Target    },
-      { path: '/newage',    label: 'New Age',   Icon: Sparkle   },
       { path: '/conceitos', label: 'Conceitos', Icon: Brain     },
       { path: '/questoes',  label: 'Questões',  Icon: ListChecks},
-      { path: '/diario',    label: 'Diário',    Icon: NotePencil},
       { path: '/notas',     label: 'Caderno',   Icon: Notebook  },
     ],
   },
@@ -54,7 +51,6 @@ const GROUPS: Group[] = [
     label: 'Evolução',
     Icon: Sword,
     items: [
-      { path: '/flashcards', label: 'Flashcards', Icon: Stack        },
       { path: '/rankcards',  label: 'EloCards',   Icon: Lightning    },
       { path: '/materias',   label: 'Matérias',   Icon: BookBookmark },
       { path: '/patentes',   label: 'Patentes',   Icon: Medal        },
