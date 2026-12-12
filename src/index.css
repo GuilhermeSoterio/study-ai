@@ -77,8 +77,9 @@
     radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.45) 100%);
 }
 .aka-cloud {
-  position: absolute; color: #c8202f; opacity: 0.07;
-  animation: aka-drift 38s ease-in-out infinite alternate;
+  position: absolute; left: 0; color: #c8202f; opacity: 0.07;
+  animation: aka-fly 80s linear infinite;
+  will-change: transform;
 }
 .dark .aka-cloud { opacity: 0.09; }
 .aka-kanji {
@@ -87,9 +88,10 @@
   font-size: min(34vw, 420px); color: #c8202f; opacity: 0.035; user-select: none;
 }
 .dark .aka-kanji { opacity: 0.05; }
-@keyframes aka-drift {
-  from { transform: translateX(0)    translateY(0); }
-  to   { transform: translateX(40px) translateY(-14px); }
+/* Voo horizontal: entra por fora da borda esquerda e sai pela direita */
+@keyframes aka-fly {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(100vw); }
 }
 /* Faixa vermelha fina (gola do manto) */
 .aka-stripe { position: relative; }

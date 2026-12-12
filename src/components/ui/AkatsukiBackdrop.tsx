@@ -37,12 +37,16 @@ export function AkaCloud({ size = 160, className = '', style }: {
   )
 }
 
+// Nuvens atravessando a tela da esquerda para a direita, em velocidades
+// diferentes (as menores, "mais longe", vão mais devagar). `at` = fração do
+// trajeto já percorrida ao abrir, para não começarem todas juntas na borda.
 const CLOUDS = [
-  { top: '8%',  left: '62%', size: 220, delay: '0s',   dur: '42s' },
-  { top: '34%', left: '-3%', size: 170, delay: '-12s', dur: '36s' },
-  { top: '58%', left: '78%', size: 140, delay: '-20s', dur: '30s' },
-  { top: '80%', left: '30%', size: 190, delay: '-6s',  dur: '46s' },
-  { top: '18%', left: '24%', size: 90,  delay: '-28s', dur: '34s' },
+  { top: '8%',  size: 220, dur: 70,  at: 0.62 },
+  { top: '34%', size: 170, dur: 85,  at: 0.05 },
+  { top: '58%', size: 140, dur: 95,  at: 0.80 },
+  { top: '80%', size: 190, dur: 75,  at: 0.35 },
+  { top: '18%', size: 90,  dur: 120, at: 0.25 },
+  { top: '46%', size: 110, dur: 105, at: 0.50 },
 ]
 
 export function AkatsukiBackdrop() {
@@ -53,7 +57,7 @@ export function AkatsukiBackdrop() {
           key={i}
           size={c.size}
           className="aka-cloud"
-          style={{ top: c.top, left: c.left, animationDelay: c.delay, animationDuration: c.dur }}
+          style={{ top: c.top, animationDuration: `${c.dur}s`, animationDelay: `${-c.dur * c.at}s` }}
         />
       ))}
       <span className="aka-kanji">暁</span>
