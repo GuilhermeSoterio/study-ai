@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '@/store'
+import { nameKey } from '@/lib/nameCanon'
 
 function MatChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
@@ -117,8 +118,10 @@ export function Materias() {
   function addDisc(e: React.FormEvent) {
     e.preventDefault()
     const name = newDiscName.trim()
-    if (!name || disc[name]) return
-    persist({ ...disc, [name]: [] })
+    // Já existe (sem diferenciar maiúsculas)? Não cria duplicada.
+    if (!name || Object.keys(disc).some(k => nameKey(k) === nameKey(name))) return
+    // Nova disciplina entra no topo, logo abaixo do botão, para já adicionar matérias
+    persist({ [name]: [], ...disc })
     setNewDiscName('')
     setAddingDisc(false)
   }
@@ -155,23 +158,9 @@ export function Materias() {
         )}
       </div>
 
-      {/* Cards de disciplinas */}
-      <div className="space-y-3">
-        {discNames.map(name => (
-          <DiscCard
-            key={name}
-            name={name}
-            mats={disc[name] ?? []}
-            onAddMat={mat => addMat(name, mat)}
-            onRemoveMat={mat => removeMat(name, mat)}
-            onRemoveDisc={() => removeDisc(name)}
-          />
-        ))}
-      </div>
-
       {/* Adicionar disciplina */}
       {addingDisc ? (
-        <form onSubmit={addDisc} className="flex gap-2 mt-2">
+        <form onSubmit={addDisc} className="flex gap-2">
           <input
             autoFocus
             value={newDiscName}
@@ -201,6 +190,21 @@ export function Materias() {
           + Nova disciplina
         </button>
       )}
+
+      {/* Cards de disciplinas */}
+      <div className="space-y-3">
+        {discNames.map(name => (
+          <DiscCard
+            key={name}
+            name={name}
+            mats={disc[name] ?? []}
+            onAddMat={mat => addMat(name, mat)}
+            onRemoveMat={mat => removeMat(name, mat)}
+            onRemoveDisc={() => removeDisc(name)}
+          />
+        ))}
+      </div>
+
     </div>
   )
 }
