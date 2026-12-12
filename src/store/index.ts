@@ -123,6 +123,25 @@ function mergeDisc(
   return result
 }
 
+// Disciplinas criadas pela pessoa (as salvas que não existem na árvore/código)
+// vêm primeiro, na ordem em que foram salvas: a mais nova fica no topo.
+function customDiscFirst(
+  map: Record<string, string[]>,
+  saved: Record<string, string[]> | null,
+  base: Record<string, string[]>,
+): Record<string, string[]> {
+  if (!saved) return map
+  const baseKeys = new Set(Object.keys(base).map(nameKey))
+  const byKey = new Map(Object.keys(map).map(k => [nameKey(k), k]))
+  const out: Record<string, string[]> = {}
+  for (const k of Object.keys(saved)) {
+    const real = byKey.get(nameKey(k))
+    if (real && !baseKeys.has(nameKey(k)) && !(real in out)) out[real] = map[real]
+  }
+  for (const [k, v] of Object.entries(map)) if (!(k in out)) out[k] = v
+  return out
+}
+
 export const useStore = create<AppState>()((...a) => ({
   ...createAuthSlice(...a),
   ...createSessionsSlice(...a),
@@ -223,7 +242,7 @@ export const useStore = create<AppState>()((...a) => ({
         : DEFAULT_DISC
 
     // Uma grafia só por disciplina/matéria em todo o app (ignora maiúsculas)
-    const discMap = mergeDisc(baseDisc, extraDisc)
+    const discMap = customDiscFirst(mergeDisc(baseDisc, extraDisc), discData, baseDisc)
     const canon   = buildCanon(discMap, ssR.data ?? [])
 
     set({
