@@ -486,3 +486,57 @@
 
 /* Estrelas de título (ranking): brilho dourado discreto */
 .title-star { filter: drop-shadow(0 0 2px rgba(227, 176, 33, 0.45)); }
+
+/* ── Bloco em chamas (Ranking: 5+ dias seguidos) ─────────────────────────── */
+.row-on-fire {
+  border-color: rgba(255,110,30,0.75) !important;
+  animation: row-fire-border 1.8s ease-in-out infinite;
+}
+@keyframes row-fire-border {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255,90,20,0.30), 0 0 14px rgba(255,90,20,0.25), inset 0 -10px 24px -12px rgba(255,80,20,0.35); }
+  50%      { box-shadow: 0 0 0 1px rgba(255,140,40,0.55), 0 0 26px rgba(255,110,30,0.45), inset 0 -14px 30px -12px rgba(255,120,30,0.5); }
+}
+.row-fire { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.row-fire-glow {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 75%;
+  background: linear-gradient(to top, rgba(255,70,10,0.22), rgba(255,130,30,0.08) 55%, transparent);
+  animation: row-fire-glow 2.4s ease-in-out infinite;
+}
+.row-fire-svg { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 70%; opacity: 0.55; }
+.dark .row-fire-svg { opacity: 0.7; }
+.row-fire-tongue {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: row-fire-flicker 1s ease-in-out infinite alternate;
+}
+.row-fire-ember {
+  position: absolute; bottom: 4px; width: 3px; height: 3px; border-radius: 9999px;
+  background: #ffc04d; box-shadow: 0 0 6px #ff8c1a; opacity: 0;
+  animation: row-fire-ember 2.2s ease-out infinite;
+}
+@keyframes row-fire-flicker {
+  0%   { transform: scale(1, 1)       skewX(0deg); }
+  35%  { transform: scale(1.06, 0.9)  skewX(-4deg); }
+  70%  { transform: scale(0.95, 1.08) skewX(3deg); }
+  100% { transform: scale(1.03, 1.14) skewX(-2deg); }
+}
+@keyframes row-fire-glow {
+  0%, 100% { opacity: 0.85; }
+  50%      { opacity: 1; }
+}
+@keyframes row-fire-ember {
+  0%   { transform: translate(0, 0) scale(1);       opacity: 0; }
+  15%  { opacity: 1; }
+  100% { transform: translate(6px, -60px) scale(0.3); opacity: 0; }
+}
+.onfire-chip {
+  color: #fff4e0;
+  background: linear-gradient(90deg, #d62800, #ff6a1f, #ffb02e, #ff6a1f, #d62800);
+  background-size: 200% 100%;
+  border: 1px solid rgba(255,140,40,0.7);
+  text-shadow: 0 1px 2px rgba(120,20,0,0.6);
+  animation: onfire-chip 2.5s linear infinite;
+}
+@keyframes onfire-chip { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .row-on-fire, .row-fire-glow, .row-fire-tongue, .row-fire-ember, .onfire-chip { animation: none; }
+}

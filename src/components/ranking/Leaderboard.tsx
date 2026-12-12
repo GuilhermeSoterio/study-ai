@@ -110,9 +110,9 @@ function buildDiscIndex(rows: DiscRow[]): DiscIndex {
 const EMPTY_INDEX: DiscIndex = { byUser: new Map(), label: new Map(), order: [] }
 
 // ── Selos de maturidade por disciplina ────────────────────────────────────────
-// Carimbo (hanko) por disciplina em que a pessoa já acumulou volume. Conta o
-// histórico completo: maturidade não zera com a temporada. Novos níveis = novo
-// item em MATURITY_TIERS (do menor para o maior).
+// Carimbo (hanko) por disciplina em que a pessoa já acumulou volume. Conta só a
+// temporada atual (nas duas abas): a maturidade recomeça a cada concurso.
+// Novos níveis = novo item em MATURITY_TIERS (do menor para o maior).
 const MATURITY_TIERS = [
   { min: 30, label: 'Maturidade', color: '#c8202f' },
 ] as const
@@ -138,7 +138,7 @@ function MaturitySeals({ seals, highlight }: { seals: Seal[]; highlight: string 
   return (
     <span
       className="inline-flex items-center gap-1 shrink-0"
-      title={`Selos de maturidade (${MATURITY_TIERS[0].min}+ questões na disciplina):\n${seals.map(s => `${getDiscIcon(s.label)} ${s.label} · ${s.questions} questões`).join('\n')}`}
+      title={`Selos de maturidade (${MATURITY_TIERS[0].min}+ questões na disciplina nesta temporada):\n${seals.map(s => `${getDiscIcon(s.label)} ${s.label} · ${s.questions} questões`).join('\n')}`}
     >
       {shown.map(s => (
         <span
@@ -197,6 +197,47 @@ function StreakFlame({ streak }: { streak: number }) {
       {tier >= 2 && <><span className="streak-ember streak-ember-a" /><span className="streak-ember streak-ember-b" /></>}
       {tier >= 3 && <span className="streak-ember streak-ember-c" />}
     </span>
+  )
+}
+
+// ── Bloco em chamas (sequência longa) ─────────────────────────────────────────
+// Quem está há ON_FIRE_MIN+ dias seguidos estudando ganha o bloco pegando fogo.
+const ON_FIRE_MIN = 5
+
+// Línguas de fogo ao longo da base do bloco: posição (%), largura, altura, atraso
+const FIRE_TONGUES = [
+  [2, 9, 62, 0.0], [9, 12, 88, 0.35], [18, 8, 55, 0.7], [25, 13, 96, 0.15], [35, 9, 66, 0.55],
+  [43, 12, 82, 0.25], [52, 8, 58, 0.8], [59, 13, 92, 0.05], [69, 9, 64, 0.45], [77, 12, 86, 0.3],
+  [86, 9, 60, 0.65], [92, 11, 80, 0.1],
+] as const
+
+function RowFire() {
+  const uid = useId().replace(/:/g, '')
+  return (
+    <div className="row-fire -z-10" aria-hidden="true">
+      <div className="row-fire-glow" />
+      <svg className="row-fire-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={`rf${uid}`} x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%"   stopColor="#ff3d00" stopOpacity="0.85" />
+            <stop offset="45%"  stopColor="#ff8a1f" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#ffd25a" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {FIRE_TONGUES.map(([x, w, h, d], i) => (
+          <path
+            key={i}
+            className="row-fire-tongue"
+            style={{ animationDelay: `${d}s`, animationDuration: `${0.9 + (i % 4) * 0.18}s` }}
+            fill={`url(#rf${uid})`}
+            d={`M${x} 100 C${x} ${100 - h * 0.45} ${x + w * 0.2} ${100 - h * 0.7} ${x + w / 2} ${100 - h} C${x + w * 0.8} ${100 - h * 0.7} ${x + w} ${100 - h * 0.45} ${x + w} 100 Z`}
+          />
+        ))}
+      </svg>
+      {[8, 22, 37, 51, 66, 80, 93].map((left, i) => (
+        <span key={i} className="row-fire-ember" style={{ left: `${left}%`, animationDelay: `${(i * 0.37) % 2}s` }} />
+      ))}
+    </div>
   )
 }
 
@@ -489,6 +530,8 @@ export function Leaderboard() {
     return { streak: currentStreakFrom(new Set(all)), days: days.length }
   }
   const discIdx   = mode === 'season' ? discSeason : discGeral
+  // Selos: sempre a temporada atual, nas duas abas (sem temporada configurada, usa o geral)
+  const sealIdx   = SEASON_START ? discSeason : discGeral
   const hasDisc   = discIdx.order.length > 0
   const activeKey = discFilter && discIdx.label.has(discFilter) ? discFilter : null
   const discLabel = activeKey ? discIdx.label.get(activeKey)! : ''
@@ -649,18 +692,21 @@ export function Leaderboard() {
             const posColor = i < 3 ? POS_COLOR[i] : 'rgb(var(--color-dim))'
             const posLabel = i < 3 ? POS_ICON[i]  : `#${i + 1}`
             const v        = view(entry)
+            const streak   = studyDays ? consistency(entry.user_id).streak : 0
+            const onFire   = streak >= ON_FIRE_MIN
 
             return (
               <div
                 key={entry.user_id}
                 onClick={() => { if (!editingName) navigate(`/perfil/${entry.user_id}`) }}
                 title="Ver perfil"
-                className="bg-surface border rounded-sm p-4 flex flex-wrap items-center gap-x-4 gap-y-3 transition-all cursor-pointer hover:bg-surface2"
-                style={{
+                className={`relative isolate overflow-hidden bg-surface border rounded-sm p-4 flex flex-wrap items-center gap-x-4 gap-y-3 transition-all cursor-pointer hover:bg-surface2 ${onFire ? 'row-on-fire' : ''}`}
+                style={onFire ? undefined : {
                   borderColor: isMe ? '#c8202f' : 'rgb(var(--color-border))',
                   boxShadow:   isMe ? '0 0 0 1px rgba(200,32,47,0.25)' : undefined,
                 }}
               >
+                {onFire && <RowFire />}
                 {/* Posição */}
                 <div
                   className="w-8 text-center font-black shrink-0 select-none"
@@ -727,7 +773,7 @@ export function Leaderboard() {
                         {entry.display_name}
                         {isMe && <span className="font-normal text-muted text-[11px] ml-1">(você)</span>}
                       </span>
-                      <MaturitySeals seals={maturitySeals(discGeral, entry.user_id)} highlight={activeKey} />
+                      <MaturitySeals seals={maturitySeals(sealIdx, entry.user_id)} highlight={activeKey} />
                       {isMe && (
                         <button
                           onClick={e => { e.stopPropagation(); setNameValue(entry.display_name); setEditingName(true) }}
@@ -743,6 +789,14 @@ export function Leaderboard() {
                     <span className="font-normal text-muted ml-1.5">{rank.pct}% da meta</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                  {onFire && (
+                    <span
+                      className="onfire-chip inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
+                      title={`${streak} dias seguidos estudando: turbinado e imparável`}
+                    >
+                      <span aria-hidden="true">🔥</span>Imparável
+                    </span>
+                  )}
                   {(titlesOf.get(entry.user_id) ?? []).map(t => (
                     <span
                       key={t.id}
@@ -842,7 +896,8 @@ export function Leaderboard() {
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
           {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
-          {discGeral.byUser.size > 0 && <> · <span style={{ color: MATURITY_TIERS[0].color }}>▢</span> selo de maturidade: {MATURITY_TIERS[0].min}+ questões na disciplina</>}
+          {sealIdx.byUser.size > 0 && <> · <span style={{ color: MATURITY_TIERS[0].color }}>▢</span> selo de maturidade: {MATURITY_TIERS[0].min}+ questões na disciplina na temporada</>}
+          {studyDays && <> · 🔥 bloco em chamas: {ON_FIRE_MIN}+ dias seguidos</>}
         </div>
       )}
 
