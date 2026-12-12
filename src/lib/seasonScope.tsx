@@ -3,7 +3,7 @@ import { useStore } from '@/store'
 import { CURRENT_SEASON, seasonRange, inSeason } from './seasons'
 
 // Escopo de temporada: componentes dentro de <SeasonScope> enxergam só as
-// sessões da temporada; fora dele (Análise, Histórico, Patentes…) tudo continua
+// sessões da temporada; fora dele (Histórico, Patentes…) tudo continua
 // desde sempre. Nada é apagado — é só um filtro de leitura.
 
 type Range = { start: string | null; end: string | null }

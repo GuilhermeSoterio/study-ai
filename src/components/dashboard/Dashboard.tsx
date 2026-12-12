@@ -16,7 +16,7 @@ import { SeasonScope } from '@/lib/seasonScope'
 import { CURRENT_SEASON } from '@/lib/seasons'
 
 // A página inicial mostra só a temporada atual (o concurso anterior fica em
-// Análise/Histórico). O escopo precisa envolver os componentes que leem sessões.
+// Histórico). O escopo precisa envolver os componentes que leem sessões.
 export function Dashboard() {
   return (
     <SeasonScope>
@@ -31,7 +31,7 @@ function SeasonBadge() {
   return (
     <div className="flex items-center gap-2 text-[11px] text-muted px-0.5">
       <span className="font-black uppercase tracking-widest text-primary">{CURRENT_SEASON.label}</span>
-      <span>· dados desde {d}/{m}/{y} · histórico completo em Performance</span>
+      <span>· dados desde {d}/{m}/{y} · histórico completo em Estudo › Histórico</span>
     </div>
   )
 }

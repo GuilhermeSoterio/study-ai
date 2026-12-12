@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
-  House, BookOpen, ChartLineUp, Sword,
+  House, BookOpen, Sword,
   SquaresFour, Notebook,
-  MagnifyingGlass, CalendarBlank, ChartBar,
+  CalendarBlank,
   BookBookmark, Medal, UserCircle,
   Sun, Moon, SignOut, Trophy, Crown, Brain, Lightning, ListChecks,
   type Icon,
@@ -34,16 +34,7 @@ const GROUPS: Group[] = [
       { path: '/conceitos', label: 'Conceitos', Icon: Brain     },
       { path: '/questoes',  label: 'Questões',  Icon: ListChecks},
       { path: '/notas',     label: 'Caderno',   Icon: Notebook  },
-    ],
-  },
-  {
-    id: 'performance',
-    label: 'Performance',
-    Icon: ChartLineUp,
-    items: [
-      { path: '/analise',   label: 'Análise',   Icon: MagnifyingGlass },
-      { path: '/historico', label: 'Histórico', Icon: CalendarBlank   },
-      { path: '/relatorio', label: 'Relatório', Icon: ChartBar        },
+      { path: '/historico', label: 'Histórico', Icon: CalendarBlank },
     ],
   },
   {
