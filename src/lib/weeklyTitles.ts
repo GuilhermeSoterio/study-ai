@@ -72,6 +72,9 @@ function kingScore(id: TitleId, discQ: Record<string, number> | undefined): numb
   return q >= 10 ? q : 0
 }
 
+// Títulos em que o empate no valor divide o título, sem desempate por questões.
+const SHARED_ON_TIE = new Set<TitleId>(['inabalavel'])
+
 export interface WeeklyRow {
   user_id:    string
   week_start: string   // segunda-feira, YYYY-MM-DD
@@ -176,7 +179,9 @@ export function computeWeeklyTitles(
     for (const uid of users) {
       const v = score(def.id, uid)
       if (v <= 0) continue
-      const q = Number(week.get(uid)?.questions ?? 0)   // desempate: questões da semana
+      // desempate: questões da semana. Nos títulos de SHARED_ON_TIE o empate
+      // divide o título (mesma sequência = mesma constância).
+      const q = SHARED_ON_TIE.has(def.id) ? 0 : Number(week.get(uid)?.questions ?? 0)
       if (v > best || (v === best && q > bestQ)) { best = v; bestQ = q; ids = [uid] }
       else if (v === best && q === bestQ) ids.push(uid)
     }
