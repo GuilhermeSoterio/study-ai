@@ -6,11 +6,12 @@ import { BACEN_DISC, BACEN_MAT_LEVELS } from '@/lib/skillTreeBacen'
 import { SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import { SEEDF_DISC } from '@/lib/skillTreeSeedf'
 import type { TNode } from '@/components/personagem/types'
-import type { CharacterData, Session, SessionStat, StatsReset, MatLevels } from '@/types'
+import type { CharacterData, Session, SessionStat, StatsReset, MatLevels, Questao } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
 import { createSessionsSlice }   from './slices/sessionsSlice'
 import { createRankCardsSlice }  from './slices/rankCardsSlice'
 import { createConceitosSlice }  from './slices/conceitosSlice'
+import { buildCanon, canonRows, dedupeNames, nameKey } from '@/lib/nameCanon'
 import { createConfigSlice }     from './slices/configSlice'
 import { createPurgeSlice }      from './slices/purgeSlice'
 import { createResetsSlice }     from './slices/resetsSlice'
@@ -86,15 +87,12 @@ function canonicalizeDiscKeys(
 ): Record<string, string[]> {
   const normToCanon = new Map<string, string>()
   for (const k of Object.keys(canonical)) {
-    normToCanon.set(k.toLowerCase().trim(), k)
+    normToCanon.set(nameKey(k), k)
   }
   const result: Record<string, string[]> = {}
   for (const [k, mats] of Object.entries(data)) {
-    const canon = normToCanon.get(k.toLowerCase().trim()) ?? k
-    if (!result[canon]) result[canon] = []
-    for (const m of mats) {
-      if (!result[canon].includes(m)) result[canon].push(m)
-    }
+    const canon = normToCanon.get(nameKey(k)) ?? k
+    result[canon] = dedupeNames([...(result[canon] ?? []), ...mats])
   }
   return result
 }
@@ -108,19 +106,18 @@ function mergeDisc(
 ): Record<string, string[]> {
   if (!extra || Object.keys(extra).length === 0) return tree
   const normTreeKeys = new Map<string, string>()
-  for (const k of Object.keys(tree)) normTreeKeys.set(k.toLowerCase().trim(), k)
+  for (const k of Object.keys(tree)) normTreeKeys.set(nameKey(k), k)
 
   const result: Record<string, string[]> = { ...tree }
   for (const [k, mats] of Object.entries(extra)) {
-    const canon = normTreeKeys.get(k.toLowerCase().trim())
+    const canon = normTreeKeys.get(nameKey(k))
     if (canon) {
       // disciplina já existe no tree: só acrescenta matérias ausentes
-      for (const m of mats) {
-        if (!result[canon].includes(m)) result[canon].push(m)
-      }
+      // (sem diferenciar maiúsculas: "funções do estado" = "Funções do Estado")
+      result[canon] = dedupeNames([...result[canon], ...mats])
     } else {
       // disciplina exclusiva do extra: adiciona inteira
-      result[k] = [...mats]
+      result[k] = dedupeNames(mats)
     }
   }
   return result
@@ -225,10 +222,14 @@ export const useStore = create<AppState>()((...a) => ({
         ? canonicalizeDiscKeys(discData, DEFAULT_DISC)
         : DEFAULT_DISC
 
+    // Uma grafia só por disciplina/matéria em todo o app (ignora maiúsculas)
+    const discMap = mergeDisc(baseDisc, extraDisc)
+    const canon   = buildCanon(discMap, ssR.data ?? [])
+
     set({
-      sessions:        sr.data ?? [],
+      sessions:        canonRows((sr.data ?? []) as Session[], canon),
       hasMoreSessions: (sr.data?.length ?? 0) >= 500,
-      sessionStats:    ssR.data ?? [],
+      sessionStats:    canonRows(ssR.data ?? [], canon),
       rankCards:       (rankR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       conceitos:       (concR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       config:       cfgData    ?? { ...DEFAULT_CONFIG, user_id: user.id },
@@ -236,7 +237,7 @@ export const useStore = create<AppState>()((...a) => ({
       skillTree:    treeData,
       character:    charData,
       purgeRecords: purgeR.data ?? [],
-      questoes:     questR.data ?? [],
+      questoes:     canonRows((questR.data ?? []) as Questao[], canon),
       questionDecks: (qdR.data ?? []).map(d => ({ ...d, questions: d.questions ?? [] })),
       statsResets:  Object.fromEntries(
         ((resetsR.data ?? []) as StatsReset[]).map(r => [r.mat, {
@@ -244,15 +245,17 @@ export const useStore = create<AppState>()((...a) => ({
         }]),
       ),
       matLevels:    mergeMatLevels(BACEN_MAT_LEVELS, (lvlR.data as { data: MatLevels } | null)?.data ?? {}),
-      disc:         mergeDisc(baseDisc, extraDisc),
+      disc:         discMap,
       loading: false,
       loaded:  true,
     })
 
     // ── Sincronização com a extensão ─────────────────────────────────────────
 
-    function ingestSession(session: Session) {
-      if (get().sessions.find(s => s.id === session.id)) return
+    function ingestSession(raw: Session) {
+      if (get().sessions.find(s => s.id === raw.id)) return
+      const st = get()
+      const session = canonRows([raw], buildCanon(st.disc, st.sessionStats))[0]
       const stat: SessionStat = {
         id: session.id, date: session.date, total: session.total,
         correct: session.correct, disc: session.disc, mat: session.mat, tema: session.tema,
