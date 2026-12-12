@@ -1,15 +1,34 @@
+import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
+import { supabase } from '@/lib/supabase'
 import { useStats } from '@/hooks/useStats'
 import { useMoral } from '@/hooks/useMoral'
 import { useRank } from '@/hooks/useRank'
 
 const MILESTONES = [100, 250, 500, 750, 1000]
 
+/** Foto de perfil da própria pessoa (a mesma do Ranking), ou null se não tiver. */
+function useMyAvatar(): string | null {
+  const userId = useStore(s => s.userId)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    if (!userId) return
+    let alive = true
+    supabase.from('user_profiles').select('avatar_url').eq('user_id', userId).maybeSingle()
+      .then(({ data }) => { if (alive) setUrl((data?.avatar_url as string | null) ?? null) })
+    return () => { alive = false }
+  }, [userId])
+  return url
+}
+
 export function GoalCard() {
   const config = useStore(s => s.config)
   const { total, goalPct } = useStats()
   const moral = useMoral()
   const rank  = useRank()
+  const avatar = useMyAvatar()
+  const [photoOk, setPhotoOk] = useState(true)
+  const showPhoto = !!avatar && photoOk
 
   const daysLeft = (() => {
     const now = new Date()
@@ -23,12 +42,25 @@ export function GoalCard() {
 
       {/* ── Identidade: Avatar + Patente ─────────────────────────── */}
       <div className="flex items-start gap-3">
-        {/* Avatar dinâmico */}
-        <div
-          className={`w-16 h-16 rounded-xl flex items-center justify-center text-[38px] leading-none select-none shrink-0 ${rank.subLevel === 'N3' ? 'n3-pulse' : ''}`}
-          style={{ background: `${rank.color}18`, border: `2px solid ${rank.subLevel === 'N3' ? 'rgba(245,208,107,0.65)' : `${rank.color}45`}` }}
-        >
-          {rank.avatar}
+        {/* Avatar: foto de perfil (com a patente como selo no canto) ou o avatar da patente */}
+        <div className="relative shrink-0">
+          <div
+            className={`w-16 h-16 rounded-xl overflow-hidden flex items-center justify-center text-[38px] leading-none select-none ${rank.subLevel === 'N3' ? 'n3-pulse' : ''}`}
+            style={{ background: `${rank.color}18`, border: `2px solid ${rank.subLevel === 'N3' ? 'rgba(245,208,107,0.65)' : `${rank.color}45`}` }}
+          >
+            {showPhoto
+              ? <img src={avatar!} alt="Sua foto de perfil" className="w-full h-full object-cover" onError={() => setPhotoOk(false)} />
+              : rank.avatar}
+          </div>
+          {showPhoto && (
+            <div
+              className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg flex items-center justify-center text-[16px] leading-none select-none"
+              style={{ background: 'rgb(var(--color-surface))', border: `1.5px solid ${rank.color}` }}
+              title={`Patente: ${rank.name}`}
+            >
+              {rank.avatar}
+            </div>
+          )}
         </div>
 
         {/* Nome da patente + insígnia + sub */}
