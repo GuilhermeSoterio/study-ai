@@ -5,7 +5,7 @@ import {
   SquaresFour, Notebook,
   CalendarBlank,
   BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Trophy, Crown, Brain, Lightning, ListChecks,
+  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
@@ -24,6 +24,7 @@ const GROUPS: Group[] = [
     Icon: House,
     items: [
       { path: '/dashboard', label: 'Dashboard', Icon: SquaresFour },
+      { path: '/bancas',    label: 'Bancas',    Icon: Bank        },
     ],
   },
   {

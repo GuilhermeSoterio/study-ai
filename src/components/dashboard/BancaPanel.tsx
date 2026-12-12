@@ -551,11 +551,14 @@ function ErrosPanel() {
 
 export function BancaPanel() {
   const { all, official } = useBancaStats()
-  if (!all.length) return null
+  if (!all.length) return (
+    <div className="bg-surface border border-border rounded-card p-8 text-center text-[13px] text-muted">
+      Nenhuma questão com banca registrada nesta temporada ainda.
+    </div>
+  )
 
   return (
     <div className="space-y-3">
-      <div className="text-[13px] font-bold text-text">Análise por Banca</div>
       <BancaSummary stats={official} />
       <BancaBreakdown stats={all} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

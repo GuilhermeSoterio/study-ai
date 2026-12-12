@@ -2,6 +2,7 @@ import { createHashRouter, Navigate } from 'react-router-dom'
 import App from '@/App'
 import { LoadingScreen } from '@/components/ui/LoadingScreen'
 import { Dashboard }  from '@/components/dashboard/Dashboard'
+import { Bancas }     from '@/components/dashboard/Bancas'
 import { RankCards }  from '@/components/rankcards/RankCards'
 import { Historico }  from '@/components/historico/Historico'
 import { Materias }   from '@/components/materias/Materias'
@@ -21,6 +22,7 @@ export const router = createHashRouter([
     children: [
       { index: true,        element: <Navigate to="/dashboard" replace /> },
       { path: 'dashboard',  element: <Dashboard /> },
+      { path: 'bancas',     element: <Bancas /> },
       { path: 'historico',  element: <Historico /> },
       { path: 'rankcards',  element: <RankCards /> },
       { path: 'materias',   element: <Materias /> },

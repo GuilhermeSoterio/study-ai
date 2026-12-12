@@ -231,7 +231,7 @@ function MatBlock({ node, isHot, showReset, onPurge, onReset }: {
       {/* Conteúdo */}
       <div className="h-full min-h-[68px] px-2.5 py-2 flex flex-col justify-between gap-1.5">
         <div
-          className="text-[12px] font-bold leading-snug break-words hyphens-auto"
+          className="text-[12px] font-bold leading-snug break-normal hyphens-auto"
           style={{ color: ks.textColor }}
           lang="pt-BR"
         >
@@ -357,7 +357,7 @@ function DiscZoneCard({ zone, hotMat, showReset, onPurge, onReset }: {
             {icon}
           </div>
           <div className="min-w-0">
-            <div className="text-[13px] font-black text-text leading-snug break-words">{zone.disc}</div>
+            <div className="text-[13px] font-black text-text leading-snug break-normal hyphens-auto" title={zone.disc}>{zone.disc}</div>
             <div className="text-[11px] font-semibold" style={{ color: kz.accentColor }}>
               {lbl.label} · {zone.total}q
             </div>

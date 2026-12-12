@@ -1,14 +1,10 @@
 import { useStats } from '@/hooks/useStats'
 import { TIPS } from '@/lib/constants'
 import { GoalCard } from './GoalCard'
-import { DailyRing } from './DailyRing'
 import { StatCard } from './StatCard'
 import { Heatmap } from './Heatmap'
-import { TopSubjects } from './TopSubjects'
-import { DailyChart, DiscChart } from './DashboardCharts'
+import { DailyChart } from './DashboardCharts'
 import { KpiPanel } from './KpiPanel'
-import { BancaPanel } from './BancaPanel'
-import { VulnAlert } from './VulnAlert'
 import { BattleMap } from './BattleMap'
 import { OperationMode } from './OperationMode'
 import { MoralBar } from './MoralBar'
@@ -46,7 +42,7 @@ function DashboardContent() {
       <SeasonBadge />
 
       {/* ── COCKPIT ─────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_2fr_1fr] gap-3 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1fr_2fr] gap-3 items-start">
 
         {/* LEFT — Status do Personagem */}
         <div className="space-y-3">
@@ -68,14 +64,6 @@ function DashboardContent() {
             <span>{tip}</span>
           </div>
           <BattleMap />
-        </div>
-
-        {/* RIGHT — Próximos Alvos */}
-        <div className="space-y-3 md:col-span-2 lg:col-span-1">
-          <div className="font-display font-bold text-muted uppercase px-0.5" style={{ fontSize: 11, letterSpacing: '0.22em' }}>
-            ● Próximos Alvos
-          </div>
-          <VulnAlert />
         </div>
 
       </div>
@@ -109,21 +97,9 @@ function DashboardContent() {
       {/* ── ANÁLISE ─────────────────────────────────────────────────────────── */}
       <KpiPanel />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <DailyRing />
-        <div className="md:col-span-2">
-          <DailyChart />
-        </div>
-      </div>
+      <DailyChart />
 
       <Heatmap />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <TopSubjects />
-        <DiscChart />
-      </div>
-
-      <BancaPanel />
     </div>
   )
 }
