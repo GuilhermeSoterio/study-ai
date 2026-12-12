@@ -10,6 +10,7 @@ const STYLES: Record<string, string> = {
   BACEN: '#8a6d3b',
   TJDFT: '#9b4dca',
   COFEN: '#c0392b',
+  CONFEF: '#0e9c8f',
 }
 
 function colorFor(name: string): string {
