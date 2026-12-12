@@ -22,6 +22,15 @@ const addDays = (date: string, n: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+// Segunda-feira da semana em que a temporada atual começou: só as semanas a
+// partir dela contam nos Troféus e Títulos (null = sem temporada, desde sempre).
+const SEASON_MONDAY = (() => {
+  if (!CURRENT_SEASON.start) return null
+  const d = new Date(CURRENT_SEASON.start + 'T12:00:00')
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+})()
+
 interface WonTitle { def: TitleDef; value: number; detail?: string; shared: boolean }
 interface WeekWin  { monday: string; titles: WonTitle[] }
 
@@ -39,7 +48,8 @@ function useTitleHistory(userId: string | null) {
     let alive = true
     ;(async () => {
       const [wk, x] = await Promise.all([
-        supabase.rpc('get_weekly_stats', { p_start: '2000-01-01' }),
+        // uma semana antes do início: a Arrancada compara com a semana anterior
+        supabase.rpc('get_weekly_stats', { p_start: SEASON_MONDAY ? addDays(SEASON_MONDAY, -7) : '2000-01-01' }),
         supabase.rpc('get_ranking_extras', { p_since: null }),
       ])
       if (!alive) return
@@ -57,8 +67,9 @@ function useTitleHistory(userId: string | null) {
           .filter(w => w.userIds.includes(userId))
           .map(w => ({ def: w.def, value: w.value, detail: w.detail, shared: w.userIds.length > 1 }))
 
-      // Semanas fechadas, da primeira com dados até a passada
-      const first = rows.reduce((min, r) => (r.week_start < min ? r.week_start : min), wb.last)
+      // Semanas fechadas da temporada (ou desde a primeira com dados), até a passada
+      const first = SEASON_MONDAY
+        ?? rows.reduce((min, r) => (r.week_start < min ? r.week_start : min), wb.last)
       const history: WeekWin[] = []
       for (let m = wb.last; m >= first; m = addDays(m, -7)) {
         const titles = mine(m, weekEnd(m))
@@ -184,7 +195,7 @@ function TrophyCase({ data }: { data: TitleData }) {
         </div>
         {data.history.length === 0 ? (
           <div className="text-[12px]" style={{ color: 'rgba(225,205,190,0.7)' }}>
-            Nenhum título semanal ainda. Destaque-se na semana para ganhar o primeiro.
+            Nenhum título fechado{SEASON_MONDAY ? ' nesta temporada' : ''} ainda. Os títulos da semana em disputa são entregues no domingo à noite.
           </div>
         ) : (
           <div className="space-y-1.5 max-h-[360px] overflow-y-auto pr-1">
@@ -229,7 +240,9 @@ function TrophiesAndTitles() {
         <div>
           <h2 className="recap-shimmer text-[22px] font-black leading-tight">Troféus e Títulos</h2>
           <div className="text-[12px]" style={{ color: 'rgba(225,205,190,0.75)' }}>
-            Os títulos semanais que você já conquistou no Ranking
+            {SEASON_MONDAY
+              ? `Os títulos semanais que você conquistou na ${CURRENT_SEASON.label}`
+              : 'Os títulos semanais que você já conquistou no Ranking'}
           </div>
         </div>
       </div>
