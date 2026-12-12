@@ -8,6 +8,7 @@ import { KpiPanel } from './KpiPanel'
 import { BattleMap } from './BattleMap'
 import { OperationMode } from './OperationMode'
 import { DailyRing } from './DailyRing'
+import { EditalCoverage } from './EditalCoverage'
 import { SeasonScope } from '@/lib/seasonScope'
 import { CURRENT_SEASON } from '@/lib/seasons'
 
@@ -67,6 +68,9 @@ function DashboardContent() {
         </div>
 
       </div>
+
+      {/* ── COBERTURA DO EDITAL ─────────────────────────────────────────────── */}
+      <EditalCoverage />
 
       {/* ── STATS ROW ───────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
