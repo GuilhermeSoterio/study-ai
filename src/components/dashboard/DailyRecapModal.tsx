@@ -4,6 +4,7 @@ import { localDate } from '@/lib/utils'
 import { SeasonScope } from '@/lib/seasonScope'
 import { useDailyRecap, type DailyRecap } from '@/hooks/useDailyRecap'
 import { RARITY_STYLES } from '@/hooks/useAchievements'
+import { RowFire, ON_FIRE_MIN } from '@/components/ui/OnFire'
 
 // Modal de abertura do dia: mostra o que a pessoa conquistou ontem.
 // Aparece uma vez por dia (primeiro acesso do dia, seja login ou recarga).
@@ -21,9 +22,13 @@ function fmtDay(date: string) {
   return `${wd}, ${date.slice(8, 10)}/${date.slice(5, 7)}`
 }
 
+/** Sequência longa: mesmo critério do bloco em chamas do Ranking. */
+const isOnFire = (r: DailyRecap) => r.streak >= ON_FIRE_MIN
+
 function headline(r: DailyRecap): string {
   if (r.rankUp)                    return `Promoção! Você agora é ${r.rankUp.to.name}.`
   if (r.isStreakRecord)            return `Novo recorde: ${r.streak} dias seguidos!`
+  if (isOnFire(r))                 return `${r.streak} dias seguidos. Você está imparável!`
   if (r.newAchievements.length)    return 'Ontem foi dia de conquista.'
   if (r.eliteDay)                  return 'Dia de elite. Precisão de atirador.'
   if (r.goalMet)                   return 'Meta do dia batida. Missão cumprida.'
@@ -74,7 +79,7 @@ const reduceMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 /** Chuva de confete dourado em canvas — dispara uma vez ao abrir. */
-function Confetti({ big }: { big: boolean }) {
+function Confetti({ big, fire = false }: { big: boolean; fire?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -92,7 +97,9 @@ function Confetti({ big }: { big: boolean }) {
     resize()
     window.addEventListener('resize', resize)
 
-    const colors = ['#f5d06b', '#d4a017', '#ffe88c', '#7c3aed', '#4ade80', '#ff9060', '#ffffff']
+    const colors = fire
+      ? ['#ff3d00', '#ff6a1f', '#ff8a1f', '#ffb02e', '#ffd25a', '#fff1c4', '#d62800']
+      : ['#f5d06b', '#d4a017', '#ffe88c', '#7c3aed', '#4ade80', '#ff9060', '#ffffff']
     const W = window.innerWidth, H = window.innerHeight
     const count = big ? 180 : 110
     type P = { x: number; y: number; vx: number; vy: number; r: number; rot: number; vr: number; c: string; shape: 0 | 1 | 2; life: number }
@@ -151,7 +158,7 @@ function Confetti({ big }: { big: boolean }) {
     }
     raf = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
-  }, [big])
+  }, [big, fire])
 
   return <canvas ref={ref} className="fixed inset-0 w-full h-full pointer-events-none" style={{ zIndex: 9001 }} aria-hidden="true" />
 }
@@ -180,7 +187,7 @@ const enter = (i: number) => ({ animation: `manifesto-in 0.5s ease-out ${0.25 + 
 
 function heroIcon(r: DailyRecap): string {
   if (r.rankUp)                 return r.rankUp.to.avatar
-  if (r.isStreakRecord)         return '🔥'
+  if (r.isStreakRecord || isOnFire(r)) return '🔥'
   if (r.newAchievements.length) return '🏆'
   if (r.eliteDay)               return '⭐'
   if (r.goalMet)                return '🎯'
@@ -190,10 +197,11 @@ function heroIcon(r: DailyRecap): string {
 function RecapContent({ r, onClose }: { r: DailyRecap; onClose: () => void }) {
   const qDelta   = r.avgQ != null ? r.questions - r.avgQ : null
   const accDelta = r.accBefore != null ? r.acc - r.accBefore : null
+  const onFire   = isOnFire(r)
 
   return (
     <div
-      className="w-full max-w-lg my-auto rounded-2xl overflow-hidden shadow-2xl"
+      className={`relative isolate w-full max-w-lg my-auto rounded-2xl overflow-hidden shadow-2xl ${onFire ? 'row-on-fire' : ''}`}
       style={{
         background: 'linear-gradient(160deg, #1f1c30, #17151f)',
         border: `1px solid ${GOLD_D}`,
@@ -204,12 +212,20 @@ function RecapContent({ r, onClose }: { r: DailyRecap; onClose: () => void }) {
       aria-modal="true"
       aria-labelledby="recap-title"
     >
+      {/* Imparável: o mesmo fogo do Ranking subindo pela base do modal */}
+      {onFire && (
+        <div className="absolute inset-x-0 bottom-0 h-64 -z-10 pointer-events-none" aria-hidden="true">
+          <RowFire className="" />
+        </div>
+      )}
       {/* Cabeçalho */}
       <div className="px-5 pt-5 pb-4" style={{ background: 'linear-gradient(135deg, rgba(212,160,23,0.18), transparent 70%)' }}>
         <div className="flex items-start justify-between gap-3">
           <div
             className="recap-trophy shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center text-[30px] leading-none select-none"
-            style={{ background: 'radial-gradient(circle, rgba(245,208,107,0.35), rgba(212,160,23,0.08))', border: `1px solid ${GOLD_D}` }}
+            style={onFire
+              ? { background: 'radial-gradient(circle, rgba(255,150,40,0.45), rgba(214,40,0,0.12))', border: '1px solid rgba(255,120,30,0.6)', boxShadow: '0 0 22px rgba(255,100,20,0.55)' }
+              : { background: 'radial-gradient(circle, rgba(245,208,107,0.35), rgba(212,160,23,0.08))', border: `1px solid ${GOLD_D}` }}
             aria-hidden="true"
           >
             {heroIcon(r)}
@@ -232,8 +248,13 @@ function RecapContent({ r, onClose }: { r: DailyRecap; onClose: () => void }) {
           </button>
         </div>
 
-        {(r.rankUp || r.isStreakRecord || r.eliteDay || r.goalMet) && (
+        {(r.rankUp || r.isStreakRecord || onFire || r.eliteDay || r.goalMet) && (
           <div className="flex flex-wrap gap-1.5 mt-3" style={enter(0)}>
+            {onFire && (
+              <span className="onfire-chip inline-flex items-center gap-1 text-[12px] font-black px-2.5 py-1 rounded-full">
+                🔥 Imparável · {r.streak} dias
+              </span>
+            )}
             {r.rankUp && (
               <Pill color={r.rankUp.to.color} bg="rgba(255,255,255,0.06)" border={r.rankUp.to.color}>
                 {r.rankUp.to.avatar} {r.rankUp.from.name} → {r.rankUp.to.name}
@@ -259,7 +280,9 @@ function RecapContent({ r, onClose }: { r: DailyRecap; onClose: () => void }) {
           />
           <Stat
             icon="🔥" label="Sequência" value={<><CountUp to={r.streak} delay={550} duration={800} /> dia{r.streak !== 1 ? 's' : ''}</>}
-            sub={<span style={{ color: MUTED }}>{r.isStreakRecord ? 'Seu melhor resultado!' : 'Estude hoje para manter'}</span>}
+            sub={onFire
+              ? <span style={{ color: 'rgba(255,170,80,0.95)' }}>{r.isStreakRecord ? 'Recorde, e pegando fogo!' : 'Pegando fogo! Não deixe apagar'}</span>
+              : <span style={{ color: MUTED }}>{r.isStreakRecord ? 'Seu melhor resultado!' : 'Estude hoje para manter'}</span>}
           />
           <Stat
             icon="📅" label="Meta diária" value={<><CountUp to={r.questions} delay={650} />/{r.dailyGoal}</>}
@@ -268,6 +291,23 @@ function RecapContent({ r, onClose }: { r: DailyRecap; onClose: () => void }) {
               : <span style={{ color: MUTED }}>Faltaram {Math.max(0, r.dailyGoal - r.questions)}</span>}
           />
         </div>
+
+        {onFire && (
+          <div
+            className="rounded-xl px-4 py-3 flex items-center gap-3"
+            style={{ background: 'linear-gradient(135deg, rgba(214,40,0,0.22), rgba(255,140,40,0.10))', border: '1px solid rgba(255,120,30,0.5)', ...enter(2) }}
+          >
+            <span className="text-[30px] leading-none shrink-0 select-none" style={{ filter: 'drop-shadow(0 0 10px rgba(255,110,20,0.8))' }} aria-hidden="true">🔥</span>
+            <div className="min-w-0">
+              <div className="text-[14px] font-black leading-snug" style={{ color: 'rgba(255,214,150,0.98)' }}>
+                Modo turbinado: {r.streak} dias seguidos!
+              </div>
+              <div className="text-[11px] leading-snug mt-0.5" style={{ color: 'rgba(240,200,160,0.85)' }}>
+                Parabéns pela constância. No Ranking, seu bloco está pegando fogo. Estude hoje para manter a chama acesa.
+              </div>
+            </div>
+          </div>
+        )}
 
         {r.newAchievements.length > 0 && (
           <Section i={2} title={`🏅 Conquistas desbloqueadas (${r.newAchievements.length})`}>
@@ -396,7 +436,10 @@ function DailyRecapInner() {
       style={{ background: 'rgba(13,11,20,0.82)', backdropFilter: 'blur(8px)', animation: 'rpFadeIn 0.25s ease-out' }}
       onClick={e => { if (e.target === e.currentTarget) setOpen(false) }}
     >
-      <Confetti big={!!(recap.rankUp || recap.isStreakRecord || recap.newAchievements.length)} />
+      <Confetti
+        big={!!(recap.rankUp || recap.isStreakRecord || recap.newAchievements.length || isOnFire(recap))}
+        fire={isOnFire(recap)}
+      />
       <RecapContent r={recap} onClose={() => setOpen(false)} />
     </div>
   )
