@@ -14,6 +14,7 @@ import { Leaderboard }  from '@/components/ranking/Leaderboard'
 import { PerfilUsuario } from '@/components/ranking/PerfilUsuario'
 import { Conceitos }   from '@/components/estudo/Conceitos'
 import { QuestionDecks } from '@/components/questions/QuestionDecks'
+import { Conquistas }    from '@/components/conquistas/Conquistas'
 
 export const router = createHashRouter([
   {
@@ -32,6 +33,7 @@ export const router = createHashRouter([
       { path: 'questoes',      element: <QuestionDecks /> },
       { path: 'notas',         element: <Caderno /> },
       { path: 'patentes',         element: <Patentes /> },
+      { path: 'conquistas',       element: <Conquistas /> },
       { path: 'ranking',          element: <Leaderboard /> },
       { path: 'perfil/:userId',   element: <PerfilUsuario /> },
       { path: 'loading-preview', element: <LoadingScreen /> },

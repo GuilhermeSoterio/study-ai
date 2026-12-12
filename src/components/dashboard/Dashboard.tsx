@@ -11,7 +11,6 @@ import { BancaPanel } from './BancaPanel'
 import { VulnAlert } from './VulnAlert'
 import { BattleMap } from './BattleMap'
 import { OperationMode } from './OperationMode'
-import { AchievementGallery } from './AchievementGallery'
 import { MoralBar } from './MoralBar'
 import { SeasonScope } from '@/lib/seasonScope'
 import { CURRENT_SEASON } from '@/lib/seasons'
@@ -125,8 +124,6 @@ function DashboardContent() {
       </div>
 
       <BancaPanel />
-
-      <AchievementGallery />
     </div>
   )
 }
