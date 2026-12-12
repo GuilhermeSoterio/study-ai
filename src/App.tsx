@@ -24,7 +24,7 @@ export default function App() {
       // Sessão encerrada por fora (logout em outra aba, login expirado): volta ao
       // login em vez de seguir com a tela aberta e as chamadas falhando.
       if (event === 'SIGNED_OUT') {
-        useStore.setState({ userId: null, userEmail: null, sessions: [], flashcards: [], loaded: false, character: null })
+        useStore.setState({ userId: null, userEmail: null, sessions: [], loaded: false, character: null })
       }
     })
     return () => subscription.unsubscribe()

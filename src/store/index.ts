@@ -6,10 +6,9 @@ import { BACEN_DISC, BACEN_MAT_LEVELS } from '@/lib/skillTreeBacen'
 import { SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import { SEEDF_DISC } from '@/lib/skillTreeSeedf'
 import type { TNode } from '@/components/personagem/types'
-import type { CharacterData, Session, Flashcard, SessionStat, StatsReset, MatLevels } from '@/types'
+import type { CharacterData, Session, SessionStat, StatsReset, MatLevels } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
 import { createSessionsSlice }   from './slices/sessionsSlice'
-import { createFlashcardsSlice } from './slices/flashcardsSlice'
 import { createRankCardsSlice }  from './slices/rankCardsSlice'
 import { createConceitosSlice }  from './slices/conceitosSlice'
 import { createConfigSlice }     from './slices/configSlice'
@@ -130,7 +129,6 @@ function mergeDisc(
 export const useStore = create<AppState>()((...a) => ({
   ...createAuthSlice(...a),
   ...createSessionsSlice(...a),
-  ...createFlashcardsSlice(...a),
   ...createRankCardsSlice(...a),
   ...createConceitosSlice(...a),
   ...createConfigSlice(...a),
@@ -161,14 +159,13 @@ export const useStore = create<AppState>()((...a) => ({
 
     set({ userId: user.id, userEmail: user.email ?? null })
 
-    const [sr, ssR, cr, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR, lvlR] = await Promise.all([
+    const [sr, ssR, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR, lvlR] = await Promise.all([
       supabase.from('sessions')
         .select('*')
         .eq('user_id', user.id)
         .order('ts', { ascending: false })
         .limit(500),
       fetchAllSessionStats(user.id),
-      supabase.from('flashcards').select('*').eq('user_id', user.id).limit(2000),
       supabase.from('rank_cards').select('*').eq('user_id', user.id).limit(2000),
       supabase.from('conceitos').select('*').eq('user_id', user.id).order('ts', { ascending: false }),
       supabase.from('user_config').select('*').eq('user_id', user.id).single(),
@@ -232,7 +229,6 @@ export const useStore = create<AppState>()((...a) => ({
       sessions:        sr.data ?? [],
       hasMoreSessions: (sr.data?.length ?? 0) >= 500,
       sessionStats:    ssR.data ?? [],
-      flashcards:      (cr.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       rankCards:       (rankR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       conceitos:       (concR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       config:       cfgData    ?? { ...DEFAULT_CONFIG, user_id: user.id },
@@ -269,11 +265,6 @@ export const useStore = create<AppState>()((...a) => ({
         .catch(() => {})
     }
 
-    function ingestFlashcard(card: Flashcard) {
-      if (get().flashcards.find(f => f.id === card.id)) return
-      set(s => ({ flashcards: [{ ...card, reviews: card.reviews ?? [] }, ...s.flashcards] }))
-    }
-
     // Estratégia 1: Supabase Realtime (instantâneo se habilitado no projeto)
     if (!realtimeChannel) {
       realtimeChannel = supabase
@@ -281,10 +272,6 @@ export const useStore = create<AppState>()((...a) => ({
         .on('postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'sessions', filter: `user_id=eq.${user.id}` },
           payload => ingestSession(payload.new as Session)
-        )
-        .on('postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'flashcards', filter: `user_id=eq.${user.id}` },
-          payload => ingestFlashcard(payload.new as Flashcard)
         )
         .subscribe()
     }
@@ -297,21 +284,14 @@ export const useStore = create<AppState>()((...a) => ({
         const since = lastSyncTs
         lastSyncTs = Date.now()
 
-        const [newSessions, newCards] = await Promise.all([
-          supabase.from('sessions')
-            .select('*')
-            .eq('user_id', user.id)
-            .eq('source', 'QConcursos')
-            .gt('ts', since)
-            .order('ts', { ascending: false }),
-          supabase.from('flashcards')
-            .select('*')
-            .eq('user_id', user.id)
-            .gt('ts', since),
-        ])
+        const newSessions = await supabase.from('sessions')
+          .select('*')
+          .eq('user_id', user.id)
+          .eq('source', 'QConcursos')
+          .gt('ts', since)
+          .order('ts', { ascending: false })
 
         for (const s of newSessions.data ?? []) ingestSession(s as Session)
-        for (const c of newCards.data   ?? []) ingestFlashcard(c as Flashcard)
       })
     }
     } catch (e) {

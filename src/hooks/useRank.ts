@@ -17,7 +17,6 @@ export interface RankInfo {
   subLevel:     'N1' | 'N2' | 'N3'
   subLabel:     string
   cardReq:      number
-  totalReviews: number
 }
 
 export const RANKS = [
@@ -59,7 +58,6 @@ export function useRank(): RankInfo {
   // Patente é da temporada atual: recomeça a cada temporada, em qualquer tela
   const allStats     = useStore(s => s.sessionStats)
   const sessionStats = useMemo(() => allStats.filter(s => inSeason(s.date, CURRENT_SEASON_RANGE)), [allStats])
-  const flashcards   = useStore(s => s.flashcards)
   const config       = useStore(s => s.config)
 
   return useMemo(() => {
@@ -67,8 +65,6 @@ export function useRank(): RankInfo {
     const goalPct = config.big_goal > 0
       ? Math.min(100, Math.round((total / config.big_goal) * 100))
       : 0
-
-    const totalReviews = flashcards.reduce((sum, c) => sum + (c.reviews?.length ?? 0), 0)
 
     const rankIdx = rankIndexFor(goalPct)
 
@@ -91,7 +87,6 @@ export function useRank(): RankInfo {
       total,
       subLevel,
       subLabel,
-      totalReviews,
     }
-  }, [sessionStats, flashcards, config])
+  }, [sessionStats, config])
 }

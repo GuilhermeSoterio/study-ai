@@ -14,21 +14,6 @@ export interface Session {
   created_at?: string
 }
 
-export interface Flashcard {
-  id: string
-  user_id: string
-  ts: number
-  disc: string
-  mat: string
-  q: string
-  a: string
-  banca: string
-  reviews: FlashcardReview[]
-  correct?: boolean
-  ignored?: boolean
-  created_at?: string
-}
-
 export interface FlashcardReview {
   ts: number
   rating: 1 | 2 | 3
@@ -55,30 +40,6 @@ export interface UserConfig {
   big_goal: number
   weekly: number
   monthly: number
-}
-
-export interface VerbConjugation {
-  id: string
-  user_id: string
-  ts: number
-  verbo: string
-  tempo: string
-  eu: string
-  tu: string
-  ele_ela: string
-  nos: string
-  vos: string
-  eles_elas: string
-}
-
-export interface VerbSession {
-  id: string
-  user_id: string
-  verb_id: string
-  ts: number
-  date: string
-  score: number
-  details: Record<string, unknown>
 }
 
 /** Versão leve de Session usada para estatísticas all-time (sem banca, source, ts). */
@@ -211,7 +172,6 @@ export type TabName =
   | 'registrar'
   | 'analise'
   | 'historico'
-  | 'flashcards'
   | 'rankcards'
   | 'materias'
   | 'verbos'

@@ -28,7 +28,7 @@ interface ProfileData {
   by_hour?: { hour: number; total: number }[]
   errors:  { type: string; count: number }[]
   recent:  (Agg & { ts: number; date: string; disc: string; mat: string; banca: string | null; tema: string | null; error_type: string | null })[]
-  counts:  { flashcards: number; conceitos: number; rank_cards: number }
+  counts:  { conceitos: number; rank_cards: number }
 }
 
 const ERROR_LABEL: Record<string, string> = {

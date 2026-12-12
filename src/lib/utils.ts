@@ -1,20 +1,7 @@
-import type { SessionStat, Flashcard } from '@/types'
+import type { SessionStat } from '@/types'
 import type { TNode, Pos, NodeStats } from './types'
 
 // ── Clipboard ───────────────────────────────────────────────────────────────
-
-/** Formata um flashcard para colar numa IA pedindo explicação. */
-export function flashcardToText(card: Flashcard): string {
-  const ctx = [card.disc, card.mat].filter(Boolean).join(' › ')
-  return [
-    'Explique esta questão de forma clara e didática:',
-    '',
-    `Pergunta: ${card.q}`,
-    '',
-    `Gabarito/Resposta: ${card.a}`,
-    ctx ? `\nContexto: ${ctx}${card.banca ? ` · Banca: ${card.banca}` : ''}` : '',
-  ].join('\n').trim()
-}
 
 /** Copia texto para a área de transferência, com fallback para navegadores antigos. */
 export async function copyToClipboard(text: string): Promise<boolean> {

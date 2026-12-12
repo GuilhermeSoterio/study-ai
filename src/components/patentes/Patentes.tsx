@@ -674,7 +674,7 @@ export function Patentes() {
             ESCALA DE PATENTES
           </div>
           <div className="text-muted text-[12px] mt-1">
-            {RANKS.length} patentes · {RANKS.length * 3} estágios · meta de {config.big_goal.toLocaleString()} questões · {rank.totalReviews.toLocaleString()} cards revisados
+            {RANKS.length} patentes · {RANKS.length * 3} estágios · meta de {config.big_goal.toLocaleString()} questões
           </div>
         </div>
 

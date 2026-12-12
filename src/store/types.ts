@@ -1,4 +1,4 @@
-import type { Session, SessionStat, Flashcard, Conceito, UserConfig, VerbConjugation, VerbSession, CharacterData, PurgeRecord, StatsReset, Questao, RankCard, QuestionDeck, MatLevels } from '@/types'
+import type { Session, SessionStat, Conceito, UserConfig, CharacterData, PurgeRecord, StatsReset, Questao, RankCard, QuestionDeck, MatLevels } from '@/types'
 import type { TNode } from '@/components/personagem/types'
 
 export interface AppState {
@@ -25,14 +25,6 @@ export interface AppState {
   updateQuestao: (id: string, updates: Partial<Questao>) => void
   removeQuestao: (id: string) => void
   removeSession: (id: string) => void
-
-  // ── Flashcards ────────────────────────────────────────────────────────
-  flashcards:       Flashcard[]
-  verbConjugations: VerbConjugation[]
-  verbSessions:     VerbSession[]
-  addFlashcard:     (card: Flashcard) => void
-  updateFlashcard:  (id: string, updates: Partial<Flashcard>) => void
-  removeFlashcard:  (id: string) => void
 
   // ── RankCards ─────────────────────────────────────────────────────────
   rankCards:        RankCard[]
