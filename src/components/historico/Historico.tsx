@@ -287,7 +287,7 @@ function SessionRow({
   const accColor = acc >= 75 ? 'text-success' : acc >= 50 ? 'text-warning' : 'text-danger'
 
   return (
-    <div className="group grid grid-cols-[90px_1fr_1fr_60px_50px_56px_56px] gap-2 items-center px-3 py-2 border-b border-border/50 hover:bg-surface2/60 transition-colors text-[12px]">
+    <div className="group min-w-[640px] grid grid-cols-[90px_1fr_1fr_60px_50px_56px_56px] gap-2 items-center px-3 py-2 border-b border-border/50 hover:bg-surface2/60 transition-colors text-[12px]">
       <span className="text-muted font-mono">{s.date}</span>
       <span className="text-text font-medium truncate">{s.disc}</span>
       <span className="truncate">
@@ -416,8 +416,8 @@ function HistoricoSessoes() {
           />
         </div>
 
-        <div className="bg-surface border border-border rounded-card overflow-hidden">
-          <div className="grid grid-cols-[90px_1fr_1fr_60px_50px_56px_56px] gap-2 px-3 py-2 bg-surface2 border-b border-border text-[10px] font-bold text-muted uppercase tracking-wider">
+        <div className="bg-surface border border-border rounded-card overflow-x-auto">
+          <div className="min-w-[640px] grid grid-cols-[90px_1fr_1fr_60px_50px_56px_56px] gap-2 px-3 py-2 bg-surface2 border-b border-border text-[10px] font-bold text-muted uppercase tracking-wider">
             <span>Data</span>
             <span>Disciplina</span>
             <span>Matéria</span>

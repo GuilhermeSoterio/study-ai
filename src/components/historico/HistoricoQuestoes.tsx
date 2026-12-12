@@ -316,7 +316,7 @@ function QuestaoRow({
     <div
       onClick={onToggle}
       title={q.enunciado ? q.enunciado.slice(0, 140) + (q.enunciado.length > 140 ? '…' : '') : 'Clique para classificar'}
-      className={`group grid grid-cols-[80px_1fr_28px_120px_80px_36px] gap-2 items-center px-3 py-2.5 border-b border-border/50 text-[12px] cursor-pointer select-none transition-colors ${
+      className={`group min-w-[520px] grid grid-cols-[80px_1fr_28px_120px_80px_36px] gap-2 items-center px-3 py-2.5 border-b border-border/50 text-[12px] cursor-pointer select-none transition-colors ${
         isExpanded ? 'bg-surface2/70' : 'hover:bg-surface2/40'
       }`}
     >
@@ -500,8 +500,8 @@ export function HistoricoQuestoes() {
         </div>
 
         {/* Lista */}
-        <div className="bg-surface border border-border rounded-card overflow-hidden">
-          <div className="grid grid-cols-[80px_1fr_28px_120px_80px_36px] gap-2 px-3 py-2 bg-surface2 border-b border-border text-[10px] font-bold text-muted uppercase tracking-wider">
+        <div className="bg-surface border border-border rounded-card overflow-x-auto">
+          <div className="min-w-[520px] grid grid-cols-[80px_1fr_28px_120px_80px_36px] gap-2 px-3 py-2 bg-surface2 border-b border-border text-[10px] font-bold text-muted uppercase tracking-wider">
             <span>Data</span>
             <span>Disc › Matéria</span>
             <span className="text-center">R</span>
