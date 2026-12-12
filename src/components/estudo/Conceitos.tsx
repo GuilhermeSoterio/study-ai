@@ -1034,13 +1034,13 @@ function TabNovo() {
 
 export function Conceitos() {
   const conceitos = useStore(s => s.conceitos)
-  const [tab, setTab] = useState<Tab>('materias')
+  const [tab, setTab] = useState<Tab>('novo')
   const due = dueCount(conceitos)
 
   const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: 'novo',     label: '＋ Novo' },
     { id: 'materias', label: '📚 Por Matéria' },
     { id: 'revisar',  label: '🔄 Revisar', badge: due },
-    { id: 'novo',     label: '＋ Novo' },
   ]
 
   return (
@@ -1052,7 +1052,7 @@ export function Conceitos() {
             onClick={() => setTab(t.id)}
             className={`flex items-center gap-1.5 px-4 py-2 rounded-sm text-[13px] font-semibold transition-all ${
               tab === t.id
-                ? 'bg-gradient-to-r from-primary to-cyan-600 text-white'
+                ? 'bg-gradient-to-r from-primary2 to-primary text-white'
                 : 'text-muted hover:bg-surface2 hover:text-text'
             }`}
           >
