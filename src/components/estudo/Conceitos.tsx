@@ -1019,7 +1019,7 @@ function TabNovo() {
           <button
             type="submit"
             disabled={!valid}
-            className="px-6 py-2.5 bg-gradient-to-r from-primary to-cyan-600 text-white font-bold text-sm rounded-sm hover:opacity-90 disabled:opacity-40 transition-opacity"
+            className="px-6 py-2.5 bg-gradient-to-r from-primary2 to-primary text-white font-bold text-sm rounded-sm hover:opacity-90 disabled:opacity-40 transition-opacity"
           >
             Salvar Conceito
           </button>

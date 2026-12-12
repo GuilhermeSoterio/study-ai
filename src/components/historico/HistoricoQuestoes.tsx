@@ -184,7 +184,7 @@ function QuickRegisterForm({ existingTemas }: { existingTemas: string[] }) {
       <button
         type="submit"
         disabled={!valid}
-        className="w-full py-2.5 rounded-sm font-black text-[13px] bg-gradient-to-r from-primary to-cyan-600 text-white disabled:opacity-40 transition-opacity"
+        className="w-full py-2.5 rounded-sm font-black text-[13px] bg-gradient-to-r from-primary2 to-primary text-white disabled:opacity-40 transition-opacity"
       >
         {saved ? '✓ Registrada!' : 'Registrar questão'}
       </button>

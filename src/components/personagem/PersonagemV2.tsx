@@ -220,7 +220,7 @@ function SkillTreeV2({
               onClick={() => onConcurso(c.id)}
               className={`px-4 py-2 rounded-sm text-[13px] font-semibold transition-all ${
                 concurso === c.id
-                  ? 'bg-gradient-to-r from-primary to-cyan-600 text-white'
+                  ? 'bg-gradient-to-r from-primary2 to-primary text-white'
                   : 'text-muted hover:bg-surface2 hover:text-text'
               }`}
             >
