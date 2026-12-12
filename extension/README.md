@@ -1,7 +1,7 @@
 # Extensão AkatPosse · QConcursos
 
 Registra automaticamente no AkatPosse as questões respondidas no QConcursos
-(sessões, questões, erros e, opcionalmente, flashcards).
+(sessões, questões e erros).
 
 ## Instalar em qualquer máquina
 

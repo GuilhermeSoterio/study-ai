@@ -115,7 +115,7 @@ function isOffTree(disc) {
 
 async function getConfig() {
   let d = await new Promise(resolve =>
-    chrome.storage.local.get(['supabaseUrl', 'anonKey', 'accessToken', 'refreshToken', 'saveFlashcard', 'disc', 'mat'], resolve)
+    chrome.storage.local.get(['supabaseUrl', 'anonKey', 'accessToken', 'refreshToken', 'disc', 'mat'], resolve)
   );
 
   // Tenta renovar o token se estiver expirado
@@ -231,12 +231,7 @@ async function logQuestion(data) {
       chrome.storage.local.set({ todayDate: today, todayCount: count });
     });
 
-    console.log('[StudyBI] saveFlashcard:', config.saveFlashcard, '| questionText:', JSON.stringify((data.questionText || '').slice(0, 80)), '| correctAnswer:', JSON.stringify(data.correctAnswer || ''));
-    if (config.saveFlashcard && data.questionText) {
-      await logFlashcard(data, config);
-    } else {
-      showToast(data.correct ? '✅ Acerto registrado!' : '❌ Erro registrado!');
-    }
+    showToast(data.correct ? '✅ Acerto registrado!' : '❌ Erro registrado!');
 
     // Avisa quando a disciplina não existe na árvore: a sessão é gravada e
     // aparece no Histórico, mas não alimenta nenhum nó. O toast é slot único,
@@ -249,41 +244,6 @@ async function logQuestion(data) {
     console.log('[StudyBI] Erro API:', res.status, errText);
     showToast('⚠️ Falha ao registrar. Reconecte na extensão.', '#ef4444');
   }
-}
-
-async function logFlashcard(data, config) {
-  if (!data.questionText || data.questionText.length < 10) {
-    showToast(data.correct ? '✅ Acerto registrado!' : '❌ Erro registrado!');
-    return;
-  }
-
-  const id = `qc_fc_${data.questionId}_${Date.now()}`;
-  const verso = data.correctAnswer || 'Ver gabarito no QConcursos';
-
-  const res = await fetch(`${config.supabaseUrl}/rest/v1/flashcards`, {
-    method: 'POST',
-    headers: {
-      'apikey': config.anonKey,
-      'Authorization': `Bearer ${config.accessToken}`,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=minimal'
-    },
-    body: JSON.stringify({
-      id,
-      user_id: getUserIdFromToken(config.accessToken),
-      ts: Date.now(),
-      disc: config.disc || canonDisc(data.disc),
-      mat: config.mat || data.mat,
-      q: data.questionText,
-      a: verso,
-      banca: data.banca,
-      correct: Boolean(data.correct),
-      reviews: []
-    })
-  });
-
-  const icon = data.correct ? '✅' : '❌';
-  showToast(res.ok ? `${icon} Registrado + 📇 Flashcard criado!` : `${icon} Registrado (flashcard falhou)`, res.ok ? '#7c3aed' : '#f59e0b');
 }
 
 // ── Encontra o bloco da questão subindo na árvore DOM ──
