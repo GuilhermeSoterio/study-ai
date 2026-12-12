@@ -4,6 +4,7 @@ import { FamilyTree } from './FamilyTree'
 import { SKILL_FOREST_BACEN, BACEN_DISC } from '@/lib/skillTreeBacen'
 import { SKILL_FOREST_SEFAZ, SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import { SKILL_FOREST_SEEDF, SEEDF_DISC } from '@/lib/skillTreeSeedf'
+import { SKILL_FOREST_COFEN, COFEN_DISC } from '@/lib/skillTreeCofen'
 import { SKILL_FOREST } from '@/lib/skillTreeData'
 import type { TNode } from './types'
 import type { CharacterData, SessionStat } from '@/types'
@@ -131,11 +132,12 @@ function Achievements({ achievements }: { achievements: CharacterData['achieveme
 
 // ── Concursos ─────────────────────────────────────────────────────────────────
 
-type Concurso = 'sefaz' | 'seedf' | 'sedes' | 'bacen'
+type Concurso = 'sefaz' | 'seedf' | 'cofen' | 'sedes' | 'bacen'
 
 const CONCURSOS: { id: Concurso; label: string }[] = [
   { id: 'sefaz', label: '🧾 SEFAZ DF' },
   { id: 'seedf', label: '🍎 SEEDF' },
+  { id: 'cofen', label: '🗄️ Cofen' },
   { id: 'bacen', label: '🏦 BACEN' },
   { id: 'sedes', label: '🏛️ SEDES' },
 ]
@@ -157,6 +159,7 @@ const BACEN_KEYS = new Set([
   ...keysOf(BACEN_DISC),
   ...keysOf(SEFAZ_DISC).filter(k => !SEDES_KEYS.has(k)),
   ...keysOf(SEEDF_DISC).filter(k => !SEDES_KEYS.has(k)),
+  ...keysOf(COFEN_DISC).filter(k => !SEDES_KEYS.has(k)),
 ])
 
 function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> {
@@ -170,7 +173,7 @@ function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> 
 
 function loadConcurso(): Concurso {
   const saved = localStorage.getItem(LS_KEY)
-  return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' || saved === 'seedf' ? saved : 'sefaz'
+  return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' || saved === 'seedf' || saved === 'cofen' ? saved : 'sefaz'
 }
 
 // Sessões registradas com uma disciplina que não existe na árvore (ex.: o nome do
@@ -259,6 +262,7 @@ export function PersonagemV2() {
   const roots = useMemo(
     () => (concurso === 'sefaz' ? SKILL_FOREST_SEFAZ
          : concurso === 'seedf' ? SKILL_FOREST_SEEDF
+         : concurso === 'cofen' ? SKILL_FOREST_COFEN
          : concurso === 'bacen' ? SKILL_FOREST_BACEN
          : discToForest(withoutBacen(disc))),
     [concurso, disc],
