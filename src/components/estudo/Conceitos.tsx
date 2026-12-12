@@ -762,6 +762,27 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
 
 // ── Aba: Revisar (seleção de matérias) ────────────────────────────────────────
 
+// ── Revisão em partes ────────────────────────────────────────────────────────
+// Muitas matérias com dezenas de conceitos: a revisão é dividida em partes de
+// CHUNK conceitos. Ordem: vencidos (o mais atrasado primeiro), nunca revisados,
+// depois os demais pelo próximo vencimento.
+const CHUNK_KEY = 'studybi:conceitos-chunk'
+const CHUNK_OPTIONS = [10, 20, 30, 0] as const   // 0 = todos
+
+function loadChunk(): number {
+  const raw = localStorage.getItem(CHUNK_KEY)
+  const n = raw === null ? NaN : Number(raw)   // sem preferência salva → 20
+  return (CHUNK_OPTIONS as readonly number[]).includes(n) ? n : 20
+}
+
+const lastDue = (c: Conceito) => c.reviews?.length ? c.reviews[c.reviews.length - 1].nextDue : null
+
+function reviewOrder(list: Conceito[]): Conceito[] {
+  const rank = (c: Conceito) => (isDue(c.reviews) ? (c.reviews?.length ? 0 : 1) : 2)
+  return [...list].sort((a, b) =>
+    rank(a) - rank(b) || (lastDue(a) ?? a.ts) - (lastDue(b) ?? b.ts))
+}
+
 function TabRevisar() {
   const conceitos = useStore(s => s.conceitos)
   const matLevels = useStore(s => s.matLevels)
@@ -783,6 +804,10 @@ function TabRevisar() {
 
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [queue,    setQueue]    = useState<Conceito[] | null>(null)
+  const [chunk,    setChunk]    = useState<number>(loadChunk)
+  // Conceitos já revisados nesta visita: a próxima parte não os repete
+  const [seen,     setSeen]     = useState<Set<string>>(new Set())
+  const [partDone, setPartDone] = useState(0)   // partes concluídas nesta visita
 
   // Agrupa por disc para exibição
   const byDisc = useMemo(() => {
@@ -794,17 +819,32 @@ function TabRevisar() {
     return [...map.entries()]
   }, [groups])
 
+  // Conceitos das matérias escolhidas (ou de todas), ainda não vistos nesta visita
+  const keys = selected.size > 0 ? selected : new Set(groups.map(g => `${g.disc}__${g.mat}`))
+  const pool = reviewOrder(conceitos.filter(c => keys.has(`${c.disc}__${c.mat}`) && !seen.has(c.id)))
+  const nextPart = chunk > 0 ? pool.slice(0, chunk) : pool
+  const poolDue  = pool.filter(c => isDue(c.reviews)).length
+
+  function changeChunk(n: number) {
+    setChunk(n)
+    localStorage.setItem(CHUNK_KEY, String(n))
+  }
+
   function handleFinish() {
     setQueue(null)
-    setSelected(new Set())
+    setPartDone(n => n + 1)
   }
 
   function startReview() {
-    const keys = selected.size > 0 ? selected : new Set(groups.map(g => `${g.disc}__${g.mat}`))
-    const q = conceitos.filter(c => keys.has(`${c.disc}__${c.mat}`))
-    const due    = q.filter(c =>  isDue(c.reviews))
-    const notDue = q.filter(c => !isDue(c.reviews))
-    if (q.length) setQueue([...due, ...notDue])
+    if (!nextPart.length) return
+    setSeen(prev => new Set([...prev, ...nextPart.map(c => c.id)]))
+    setQueue(nextPart)
+  }
+
+  function resetVisit() {
+    setSeen(new Set())
+    setPartDone(0)
+    setSelected(new Set())
   }
 
   if (queue !== null) {
@@ -834,16 +874,6 @@ function TabRevisar() {
       return next
     })
   }
-
-  const totalDue = [...selected].reduce((sum, key) => {
-    const g = groups.find(g => `${g.disc}__${g.mat}` === key)
-    return sum + (g?.due ?? 0)
-  }, 0) || groups.reduce((s, g) => s + g.due, 0)
-
-  const totalSel = [...selected].reduce((sum, key) => {
-    const g = groups.find(g => `${g.disc}__${g.mat}` === key)
-    return sum + (g?.total ?? 0)
-  }, 0) || groups.reduce((s, g) => s + g.total, 0)
 
   return (
     <div className="max-w-xl mx-auto space-y-4">
@@ -912,17 +942,59 @@ function TabRevisar() {
         ))}
       </div>
 
-      {/* Botão de revisão */}
-      <div className="pt-1">
+      {/* Revisão em partes */}
+      <div className="pt-1 space-y-2.5">
+        {partDone > 0 && (
+          <div className="rounded-card border border-success/40 bg-success/10 px-4 py-3 text-[12px] text-text flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              ✓ {partDone} parte{partDone !== 1 ? 's' : ''} concluída{partDone !== 1 ? 's' : ''}.{' '}
+              {pool.length > 0
+                ? <>Faltam <strong>{pool.length}</strong> conceito{pool.length !== 1 ? 's' : ''} nessas matérias.</>
+                : <>Você revisou tudo o que escolheu.</>}
+            </span>
+            <button onClick={resetVisit} className="text-[11px] font-bold text-muted hover:text-text underline">
+              Recomeçar do zero
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <span className="text-[12px] text-muted">Conceitos por parte</span>
+          <div className="flex gap-1 bg-surface border border-border rounded-sm p-1">
+            {CHUNK_OPTIONS.map(n => (
+              <button
+                key={n}
+                onClick={() => changeChunk(n)}
+                className={`text-[12px] font-bold px-3 py-1 rounded-sm transition-colors ${
+                  chunk === n ? 'bg-primary text-white' : 'text-muted hover:text-text'
+                }`}
+              >
+                {n === 0 ? 'Todos' : n}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <button
           onClick={startReview}
-          disabled={totalSel === 0}
-          className="w-full py-3 rounded-card font-bold text-[14px] hover:opacity-90 disabled:opacity-40 transition-opacity"
-          style={{ background: 'linear-gradient(135deg, rgba(212,160,23,0.70), rgba(180,130,15,0.80))', color: 'rgba(255,240,190,0.95)', border: '1px solid rgba(212,160,23,0.50)' }}
+          disabled={nextPart.length === 0}
+          className="w-full py-3 rounded-card font-bold text-[14px] text-white bg-gradient-to-r from-primary2 to-primary hover:brightness-110 disabled:opacity-40 transition"
         >
-          ▶ Revisar {totalSel} conceito{totalSel !== 1 ? 's' : ''}
-          {totalDue > 0 && <span className="ml-2 text-[11px] opacity-75">({totalDue} vencido{totalDue !== 1 ? 's' : ''} primeiro)</span>}
+          {nextPart.length === 0
+            ? 'Nada para revisar nessas matérias'
+            : <>
+                ▶ {partDone > 0 ? 'Continuar: próxima parte' : 'Revisar'} · {nextPart.length} conceito{nextPart.length !== 1 ? 's' : ''}
+                {pool.length > nextPart.length && <span className="opacity-80"> de {pool.length}</span>}
+              </>}
         </button>
+        {nextPart.length > 0 && (
+          <div className="text-[11px] text-muted text-center">
+            {poolDue > 0
+              ? `Os vencidos vêm primeiro (${poolDue} no total)`
+              : 'Nenhum vencido: os que vencem antes vêm primeiro'}
+            {chunk > 0 && pool.length > chunk && ` · ${Math.ceil(pool.length / chunk)} partes de até ${chunk}`}
+          </div>
+        )}
       </div>
     </div>
   )
