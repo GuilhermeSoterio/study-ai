@@ -93,8 +93,8 @@
   from { transform: translateX(-100%); }
   to   { transform: translateX(100vw); }
 }
-/* Faixa vermelha fina (gola do manto) */
-.aka-stripe { position: relative; }
+/* Faixa vermelha fina (gola do manto). Não define position: quem usa já é
+ * relative/fixed/sticky (definir aqui sobrescrevia o `fixed` da barra mobile). */
 .aka-stripe::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
   background: linear-gradient(90deg, transparent, #c8202f 25%, #c8202f 75%, transparent);

@@ -87,7 +87,7 @@ export function Header() {
       <aside className="hidden md:flex shrink-0 sticky top-0 h-screen z-40">
 
         {/* ── Rail ──────────────────────────────────────────────── */}
-        <div className="aka-stripe w-14 flex flex-col border-r border-border bg-surface">
+        <div className="aka-stripe relative w-14 flex flex-col border-r border-border bg-surface">
 
           <div className="flex flex-col items-center justify-center gap-1 py-3.5 shrink-0">
             <img
