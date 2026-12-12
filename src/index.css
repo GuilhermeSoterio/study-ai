@@ -2,28 +2,30 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Tokens de cor: modo claro ──────────────────────────────────────────────── */
+/* ── Tokens de cor: modo claro (papel quente, tinta preta) ─────────────────── */
 :root {
-  --color-bg:       241 245 249;   /* #f1f5f9 */
+  --color-bg:       246 242 241;   /* #f6f2f1 */
   --color-surface:  255 255 255;   /* #ffffff */
-  --color-surface2: 248 250 252;   /* #f8fafc */
-  --color-surface3: 226 232 240;   /* #e2e8f0 */
-  --color-border:   203 213 225;   /* #cbd5e1 */
-  --color-text:     15  23  42;    /* #0f172a */
-  --color-muted:    100 116 139;   /* #64748b */
-  --color-dim:      148 163 184;   /* #94a3b8 */
+  --color-surface2: 250 247 246;   /* #faf7f6 */
+  --color-surface3: 236 227 226;   /* #ece3e2 */
+  --color-border:   221 207 206;   /* #ddcfce */
+  --color-text:     26  16  18;    /* #1a1012 */
+  --color-muted:    122 104 107;   /* #7a686b */
+  --color-dim:      165 148 150;   /* #a59496 */
+  --aka-red:        200 32 47;     /* #c8202f */
 }
 
-/* ── Tokens de cor: modo escuro ─────────────────────────────────────────────── */
+/* ── Tokens de cor: modo escuro (manto Akatsuki) ────────────────────────────── */
 .dark {
-  --color-bg:       13  17  23;    /* #0d1117 */
-  --color-surface:  22  27  34;    /* #161b22 */
-  --color-surface2: 13  17  23;    /* #0d1117 */
-  --color-surface3: 33  38  45;    /* #21262d */
-  --color-border:   48  54  61;    /* #30363d */
-  --color-text:     230 237 243;   /* #e6edf3 */
-  --color-muted:    139 148 158;   /* #8b949e */
-  --color-dim:      110 118 129;   /* #6e7681 */
+  --color-bg:       11  8   9;     /* #0b0809 */
+  --color-surface:  21  16  18;    /* #151012 */
+  --color-surface2: 14  10  11;    /* #0e0a0b */
+  --color-surface3: 34  25  28;    /* #22191c */
+  --color-border:   56  40  44;    /* #38282c */
+  --color-text:     240 232 233;   /* #f0e8e9 */
+  --color-muted:    160 142 145;   /* #a08e91 */
+  --color-dim:      118 101 104;   /* #766568 */
+  --aka-red:        214 40 56;     /* #d62838 */
 }
 
 @layer base {
@@ -33,27 +35,79 @@
     color: rgb(var(--color-text));
     font-family: 'Inter', sans-serif;
   }
+  ::selection { background: rgba(200,32,47,0.35); color: inherit; }
   ::-webkit-scrollbar { width: 5px; }
   ::-webkit-scrollbar-track { background: rgb(var(--color-surface2)); }
   ::-webkit-scrollbar-thumb { background: rgb(var(--color-border)); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #c8202f; }
 }
 
 /* ── Dark mode: overrides diretos dos tokens Tailwind ───────────────────────── *
  * Garante funcionamento imediato sem precisar recompilar o tailwind.config.js   */
-.dark body                  { background-color: #0d1117; color: #e6edf3; }
-.dark .bg-bg                { background-color: #0d1117; }
-.dark .bg-surface           { background-color: #161b22; }
-.dark .bg-surface2          { background-color: #0d1117; }
-.dark .bg-surface3          { background-color: #21262d; }
-.dark .border-border        { border-color:     #30363d; }
-.dark .text-text            { color: #e6edf3; }
-.dark .text-muted           { color: #8b949e; }
-.dark .text-dim             { color: #6e7681; }
+.dark body                  { background-color: #0b0809; color: #f0e8e9; }
+.dark .bg-bg                { background-color: #0b0809; }
+.dark .bg-surface           { background-color: #151012; }
+.dark .bg-surface2          { background-color: #0e0a0b; }
+.dark .bg-surface3          { background-color: #22191c; }
+.dark .border-border        { border-color:     #38282c; }
+.dark .text-text            { color: #f0e8e9; }
+.dark .text-muted           { color: #a08e91; }
+.dark .text-dim             { color: #766568; }
 
 /* Variantes de opacidade mais usadas */
-.dark .bg-surface\/50       { background-color: rgba(22,27,34,0.5); }
-.dark .border-border\/50    { border-color:     rgba(48,54,61,0.5); }
-.dark .border-border\/60    { border-color:     rgba(48,54,61,0.6); }
+.dark .bg-surface\/50       { background-color: rgba(21,16,18,0.5); }
+.dark .border-border\/50    { border-color:     rgba(56,40,44,0.5); }
+.dark .border-border\/60    { border-color:     rgba(56,40,44,0.6); }
+
+/* ── Akatsuki: ambiente ─────────────────────────────────────────────────────── */
+.aka-backdrop {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+}
+.aka-backdrop::before {
+  /* brilho de "amanhecer" vermelho no topo + vinheta escura nas bordas */
+  content: ''; position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 85% -5%, rgba(200,32,47,0.10), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 0% 105%, rgba(200,32,47,0.07), transparent 70%);
+}
+.dark .aka-backdrop::before {
+  background:
+    radial-gradient(ellipse 70% 45% at 85% -5%, rgba(214,40,56,0.16), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 0% 105%, rgba(214,40,56,0.10), transparent 70%),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.45) 100%);
+}
+.aka-cloud {
+  position: absolute; color: #c8202f; opacity: 0.07;
+  animation: aka-drift 38s ease-in-out infinite alternate;
+}
+.dark .aka-cloud { opacity: 0.09; }
+.aka-kanji {
+  position: absolute; right: 2.5vw; bottom: 1vh;
+  font-family: 'Noto Serif JP', serif; font-weight: 900; line-height: 1;
+  font-size: min(34vw, 420px); color: #c8202f; opacity: 0.035; user-select: none;
+}
+.dark .aka-kanji { opacity: 0.05; }
+@keyframes aka-drift {
+  from { transform: translateX(0)    translateY(0); }
+  to   { transform: translateX(40px) translateY(-14px); }
+}
+/* Faixa vermelha fina (gola do manto) */
+.aka-stripe { position: relative; }
+.aka-stripe::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #c8202f 25%, #c8202f 75%, transparent);
+}
+/* Indicador do item ativo na navegação */
+.aka-active { position: relative; }
+.aka-active::before {
+  content: ''; position: absolute; left: -6px; top: 22%; bottom: 22%; width: 3px;
+  border-radius: 0 3px 3px 0; background: #c8202f; box-shadow: 0 0 8px rgba(200,32,47,0.7);
+}
+/* Cards com borda que acende em vermelho no hover (só no escuro) */
+.dark .bg-surface.rounded-card { transition: border-color .25s, box-shadow .25s; }
+.dark .bg-surface.rounded-card:hover { border-color: rgba(200,32,47,0.35); box-shadow: 0 0 0 1px rgba(200,32,47,0.08), 0 8px 30px -12px rgba(200,32,47,0.25); }
+.aka-title { font-family: 'Noto Serif JP', serif; font-weight: 900; }
+@media (prefers-reduced-motion: reduce) { .aka-cloud { animation: none; } }
 
 @keyframes manifesto-in {
   from { opacity: 0; transform: translateY(28px); }
@@ -110,8 +164,8 @@
   50%       { transform: translateY(-10px); }
 }
 @keyframes logo-glow {
-  0%, 100% { filter: drop-shadow(0 0 14px rgba(74,124,89,0.65))  drop-shadow(0 0 32px rgba(74,124,89,0.2)); }
-  50%       { filter: drop-shadow(0 0 18px rgba(212,160,23,0.65)) drop-shadow(0 0 44px rgba(212,160,23,0.2)); }
+  0%, 100% { filter: drop-shadow(0 0 12px rgba(200,32,47,0.55)) drop-shadow(0 0 30px rgba(200,32,47,0.18)); }
+  50%       { filter: drop-shadow(0 0 20px rgba(230,50,60,0.85)) drop-shadow(0 0 48px rgba(200,32,47,0.35)); }
 }
 @keyframes logo-ring {
   from { transform: rotate(0deg);   }
@@ -158,13 +212,13 @@
 
 @layer utilities {
   .gradient-text {
-    background: linear-gradient(135deg, #4a7c59, #d4a017);
+    background: linear-gradient(135deg, #e0303f, #8f1520 60%, #e0303f);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
   .pbar-fill {
-    background: linear-gradient(90deg, #4a7c59, #d4a017);
+    background: linear-gradient(90deg, #9a1622, #c8202f 55%, #e8553f);
     transition: width 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
@@ -176,7 +230,7 @@
     border: 1.5px solid;
     border-radius: 8px;
     padding: 5px 12px;
-    background: rgba(74, 124, 89, 0.07);
+    background: rgba(200, 32, 47, 0.07);
   }
   .rank-insig {
     font-size: 18px;
@@ -248,7 +302,7 @@
   .ProseMirror ol { list-style: decimal; padding-left: 1.4em; margin: 0.3em 0; }
   .ProseMirror li { margin: 0.15em 0; }
   .ProseMirror blockquote {
-    border-left: 3px solid #4a7c59;
+    border-left: 3px solid #c8202f;
     margin: 0.5em 0;
     padding: 0.25em 0.75em;
     color: #475569;
@@ -303,7 +357,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: rgba(74, 124, 89, 0.14);
+    background: rgba(200, 32, 47, 0.14);
     pointer-events: none;
     z-index: 2;
   }

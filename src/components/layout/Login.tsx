@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '@/store'
 import logo from '@/assets/logo.png'
+import { AkatsukiBackdrop } from '@/components/ui/AkatsukiBackdrop'
 
 export function Login() {
   const signIn = useStore(s => s.signIn)
@@ -23,8 +24,12 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg">
-      <div className="bg-surface border border-border rounded-card p-8 w-full max-w-sm space-y-6">
+    <div className="relative min-h-screen flex items-center justify-center bg-bg px-4">
+      <AkatsukiBackdrop />
+      <div
+        className="aka-stripe relative z-10 overflow-hidden bg-surface border border-border rounded-card p-8 w-full max-w-sm space-y-6"
+        style={{ boxShadow: '0 0 0 1px rgba(200,32,47,0.12), 0 30px 80px -30px rgba(200,32,47,0.45)' }}
+      >
         <div className="text-center flex flex-col items-center gap-3">
           <img
             src={logo}
@@ -38,6 +43,7 @@ export function Login() {
           <div>
             <div className="gradient-text text-3xl font-black mb-0.5">AkatPosse</div>
             <div className="text-muted text-sm">Um novo amanhecer rumo à posse</div>
+            <div className="mt-2 text-[10px] font-bold uppercase tracking-[0.35em] text-akatsuki/80">暁 · Akatsuki</div>
           </div>
         </div>
 
@@ -68,7 +74,7 @@ export function Login() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-gradient-to-r from-primary to-cyan-600 text-white font-bold py-2.5 rounded-sm disabled:opacity-50 transition-opacity"
+            className="w-full bg-gradient-to-r from-primary2 via-primary to-primary2 text-white font-bold uppercase tracking-widest py-2.5 rounded-sm shadow-[0_8px_24px_-8px_rgba(200,32,47,0.7)] hover:brightness-110 disabled:opacity-50 transition"
           >
             {loading ? 'Entrando…' : 'Entrar'}
           </button>

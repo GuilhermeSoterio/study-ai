@@ -90,11 +90,11 @@ function TopMats() {
               <div className="h-1 bg-surface3 rounded-full overflow-hidden">
                 <div
                   className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${barPct}%`, background: sort === 'taxa' ? taxaColor : '#4a7c59' }}
+                  style={{ width: `${barPct}%`, background: sort === 'taxa' ? taxaColor : '#c8202f' }}
                 />
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-[10px] font-black tabular-nums" style={{ color: sort === 'taxa' ? taxaColor : '#4a7c59' }}>
+                <span className="text-[10px] font-black tabular-nums" style={{ color: sort === 'taxa' ? taxaColor : '#c8202f' }}>
                   {sort === 'volume' ? `${m.total}q` : `${m.taxa}%`}
                 </span>
                 <span className="text-[9px] text-muted tabular-nums">
@@ -163,8 +163,8 @@ function UserRanking() {
             title="Ver perfil"
             className="rounded-md px-2.5 py-2 transition-colors cursor-pointer hover:bg-surface2"
             style={{
-              background: isMe ? 'rgba(74,124,89,0.08)' : undefined,
-              border:     isMe ? '1px solid rgba(74,124,89,0.35)' : '1px solid rgba(255,255,255,0.06)',
+              background: isMe ? 'rgba(200,32,47,0.08)' : undefined,
+              border:     isMe ? '1px solid rgba(200,32,47,0.35)' : '1px solid rgba(255,255,255,0.06)',
             }}
           >
             <div className="flex items-center gap-2 mb-1.5">
@@ -177,9 +177,9 @@ function UserRanking() {
               <div
                 className="relative w-6 h-6 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-[9px] font-black"
                 style={{
-                  background: isMe ? 'rgba(74,124,89,0.3)' : 'rgba(212,160,23,0.2)',
-                  color:      isMe ? '#4a7c59' : '#d4a017',
-                  border:     `1px solid ${isMe ? '#4a7c5955' : '#d4a01755'}`,
+                  background: isMe ? 'rgba(200,32,47,0.3)' : 'rgba(212,160,23,0.2)',
+                  color:      isMe ? '#c8202f' : '#d4a017',
+                  border:     `1px solid ${isMe ? '#c8202f55' : '#d4a01755'}`,
                 }}
               >
                 {initials(u.display_name)}
@@ -191,7 +191,7 @@ function UserRanking() {
               <div className="min-w-0 flex-1">
                 <div
                   className="text-[11px] font-bold leading-tight truncate"
-                  style={{ color: isMe ? '#4a7c59' : undefined }}
+                  style={{ color: isMe ? '#c8202f' : undefined }}
                 >
                   {u.display_name}
                   {isMe && <span className="text-[8px] text-muted font-normal ml-1">você</span>}
@@ -201,7 +201,7 @@ function UserRanking() {
 
               <span
                 className="text-[11px] font-black tabular-nums shrink-0"
-                style={{ color: isMe ? '#4a7c59' : '#d4a017' }}
+                style={{ color: isMe ? '#c8202f' : '#d4a017' }}
               >
                 {u.total_questions.toLocaleString('pt-BR')}
               </span>
@@ -212,7 +212,7 @@ function UserRanking() {
                 className="h-full rounded-full transition-all duration-700"
                 style={{
                   width:      `${barPct}%`,
-                  background: isMe ? '#4a7c59' : '#d4a017',
+                  background: isMe ? '#c8202f' : '#d4a017',
                 }}
               />
             </div>

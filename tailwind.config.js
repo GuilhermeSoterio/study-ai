@@ -15,9 +15,12 @@ export default {
         muted:    'rgb(var(--color-muted)    / <alpha-value>)',
         dim:      'rgb(var(--color-dim)      / <alpha-value>)',
         // Cores semânticas — fixas em ambos os temas
-        primary:  '#4a7c59',
-        primary2: '#3a6648',
+        // Akatsuki: carmesim das nuvens sobre o manto preto
+        primary:  '#c8202f',
+        primary2: '#9a1622',
         accent:   '#d4a017',
+        akatsuki: '#c8202f',
+        cloak:    '#0b0809',
         success:  '#4a7c59',
         warning:  '#d4a017',
         danger:   '#c0392b',
