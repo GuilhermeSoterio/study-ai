@@ -9,6 +9,7 @@ const STYLES: Record<string, string> = {
   METRO: '#e07a1f',
   BACEN: '#8a6d3b',
   TJDFT: '#9b4dca',
+  COFEN: '#c0392b',
 }
 
 function colorFor(name: string): string {
