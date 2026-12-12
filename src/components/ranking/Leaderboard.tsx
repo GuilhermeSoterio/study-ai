@@ -109,6 +109,58 @@ function buildDiscIndex(rows: DiscRow[]): DiscIndex {
 
 const EMPTY_INDEX: DiscIndex = { byUser: new Map(), label: new Map(), order: [] }
 
+// ── Selos de maturidade por disciplina ────────────────────────────────────────
+// Carimbo (hanko) por disciplina em que a pessoa já acumulou volume. Conta o
+// histórico completo: maturidade não zera com a temporada. Novos níveis = novo
+// item em MATURITY_TIERS (do menor para o maior).
+const MATURITY_TIERS = [
+  { min: 30, label: 'Maturidade', color: '#c8202f' },
+] as const
+
+type Seal = { key: string; label: string; questions: number; tier: (typeof MATURITY_TIERS)[number] }
+
+function maturitySeals(idx: DiscIndex, uid: string): Seal[] {
+  const out: Seal[] = []
+  idx.byUser.get(uid)?.forEach((s, key) => {
+    let tier: Seal['tier'] | null = null
+    for (const t of MATURITY_TIERS) if (s.questions >= t.min) tier = t
+    if (tier) out.push({ key, label: idx.label.get(key) ?? key, questions: s.questions, tier })
+  })
+  return out.sort((a, b) => b.questions - a.questions)
+}
+
+const MAX_SEALS = 4
+
+function MaturitySeals({ seals, highlight }: { seals: Seal[]; highlight: string | null }) {
+  if (seals.length === 0) return null
+  const shown = seals.slice(0, MAX_SEALS)
+  const rest  = seals.length - shown.length
+  return (
+    <span
+      className="inline-flex items-center gap-1 shrink-0"
+      title={`Selos de maturidade (${MATURITY_TIERS[0].min}+ questões na disciplina):\n${seals.map(s => `${getDiscIcon(s.label)} ${s.label} · ${s.questions} questões`).join('\n')}`}
+    >
+      {shown.map(s => (
+        <span
+          key={s.key}
+          className="w-[18px] h-[18px] rounded-[5px] flex items-center justify-center text-[10px] leading-none select-none"
+          style={{
+            border: `1.5px solid ${s.tier.color}`,
+            background: `${s.tier.color}14`,
+            transform: 'rotate(-6deg)',
+            opacity: highlight && highlight !== s.key ? 0.45 : 1,
+            boxShadow: highlight === s.key ? `0 0 6px ${s.tier.color}aa` : undefined,
+          }}
+          aria-label={`${s.tier.label} em ${s.label}`}
+        >
+          {getDiscIcon(s.label)}
+        </span>
+      ))}
+      {rest > 0 && <span className="text-[10px] font-bold text-dim tabular-nums">+{rest}</span>}
+    </span>
+  )
+}
+
 // Chama animada em SVG (3 camadas tremulando em ritmos diferentes);
 // tamanho, brilho e faíscas crescem com a sequência.
 function StreakFlame({ streak }: { streak: number }) {
@@ -605,8 +657,8 @@ export function Leaderboard() {
                 title="Ver perfil"
                 className="bg-surface border rounded-sm p-4 flex flex-wrap items-center gap-x-4 gap-y-3 transition-all cursor-pointer hover:bg-surface2"
                 style={{
-                  borderColor: isMe ? '#4a7c59' : 'rgb(var(--color-border))',
-                  boxShadow:   isMe ? '0 0 0 1px rgba(74,124,89,0.25)' : undefined,
+                  borderColor: isMe ? '#c8202f' : 'rgb(var(--color-border))',
+                  boxShadow:   isMe ? '0 0 0 1px rgba(200,32,47,0.25)' : undefined,
                 }}
               >
                 {/* Posição */}
@@ -621,7 +673,7 @@ export function Leaderboard() {
                 <div className="relative w-10 h-10 rounded-full shrink-0 overflow-hidden flex items-center justify-center text-[22px] select-none"
                   style={{
                     background: 'rgba(255,255,255,0.05)',
-                    border: `2px solid ${isMe ? '#4a7c59' : posColor}`,
+                    border: `2px solid ${isMe ? '#c8202f' : posColor}`,
                   }}
                 >
                   {rank.avatar}
@@ -670,11 +722,12 @@ export function Leaderboard() {
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="font-bold text-[13px] truncate"
-                        style={{ color: isMe ? '#4a7c59' : 'rgb(var(--color-text))' }}
+                        style={{ color: isMe ? '#c8202f' : 'rgb(var(--color-text))' }}
                       >
                         {entry.display_name}
                         {isMe && <span className="font-normal text-muted text-[11px] ml-1">(você)</span>}
                       </span>
+                      <MaturitySeals seals={maturitySeals(discGeral, entry.user_id)} highlight={activeKey} />
                       {isMe && (
                         <button
                           onClick={e => { e.stopPropagation(); setNameValue(entry.display_name); setEditingName(true) }}
@@ -737,12 +790,12 @@ export function Leaderboard() {
                     )}
                   </div>
                   {hasDisc && (
-                    <div title={`${v.conceitos} flashcard(s) registrado(s)${activeKey ? ` em ${discLabel}` : ''}${mode === 'season' ? ' na temporada' : ''}`}>
+                    <div title={`${v.conceitos} conceito(s) registrado(s)${activeKey ? ` em ${discLabel}` : ''}${mode === 'season' ? ' na temporada' : ''}`}>
                       <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: v.conceitos > 0 ? '#7c5cd6' : 'rgb(var(--color-dim))' }}>
                         {v.conceitos.toLocaleString('pt-BR')}
                       </div>
                       <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
-                        {v.conceitos === 1 ? 'flashcard' : 'flashcards'}
+                        {v.conceitos === 1 ? 'conceito' : 'conceitos'}
                       </div>
                     </div>
                   )}
@@ -788,7 +841,8 @@ export function Leaderboard() {
       {/* Nota de rodapé */}
       {!loading && !error && entries.length > 0 && (
         <div className="text-[10px] text-dim text-center">
-          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois flashcards` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
+          {activeKey ? `Ordenado pelas questões de ${discLabel}, depois conceitos` : mode === 'season' ? `Ordenado pelas questões desde ${SEASON_START_BR}` : 'Ordenado por total de questões'} · Patente da temporada atual, pela meta individual de cada usuário
+          {discGeral.byUser.size > 0 && <> · <span style={{ color: MATURITY_TIERS[0].color }}>▢</span> selo de maturidade: {MATURITY_TIERS[0].min}+ questões na disciplina</>}
         </div>
       )}
 
