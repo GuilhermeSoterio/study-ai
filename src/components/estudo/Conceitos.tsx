@@ -63,6 +63,26 @@ function LevelSelect({ disc, mat }: { disc: string; mat: string }) {
   )
 }
 
+// ── Favorito ──────────────────────────────────────────────────────────────────
+// Lê o estado do store pelo id: na revisão os cards das pilhas são cópias, e a
+// estrela precisa refletir a marcação feita agora.
+function FavStar({ id, className = '' }: { id: string; className?: string }) {
+  const fav            = useStore(s => !!s.conceitos.find(c => c.id === id)?.favorito)
+  const updateConceito = useStore(s => s.updateConceito)
+  return (
+    <button
+      onClick={e => { e.stopPropagation(); updateConceito(id, { favorito: !fav }) }}
+      title={fav ? 'Remover dos favoritos' : 'Marcar como favorito'}
+      aria-pressed={fav}
+      className={`text-[18px] leading-none transition-transform hover:scale-110 active:scale-95 ${
+        fav ? 'text-warning' : 'text-dim hover:text-warning/70'
+      } ${className}`}
+    >
+      {fav ? '★' : '☆'}
+    </button>
+  )
+}
+
 // ── Card de conceito (expandível) ─────────────────────────────────────────────
 
 function ConceitoCard({ c }: { c: Conceito }) {
@@ -114,6 +134,7 @@ function ConceitoCard({ c }: { c: Conceito }) {
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          <FavStar id={c.id} />
           {accPct !== null && (
             <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
               accPct >= 70 ? 'text-success border-success/30 bg-success/10'
@@ -465,11 +486,12 @@ function TimerPill({ seconds, idle }: { seconds: number; idle: boolean }) {
 
 // `practice`: repetição de um deck já revisado, só para fixar. Não grava revisão
 // (o SRS aumenta o intervalo a cada revisão, e repetir no mesmo dia o inflaria).
-function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
+function TriageSession({ queue, onFinish, onRepeat, practice = false, favTraining = false }: {
   queue: Conceito[]
   onFinish: () => void
   onRepeat: (ids: string[]) => void
   practice?: boolean
+  favTraining?: boolean   // treino só dos favoritos (também não mexe no SRS)
 }) {
   const updateConceito = useStore(s => s.updateConceito)
   const removeConceito = useStore(s => s.removeConceito)
@@ -602,7 +624,7 @@ function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
 
         {practice && (
           <div className="text-[11px] text-center px-3 py-1.5 rounded-sm border border-primary/30 bg-primary/5 text-primary">
-            🔁 Repetição para fixar: não altera o agendamento das revisões
+            {favTraining ? '⭐ Treino de favoritos' : '🔁 Repetição para fixar'}: não altera o agendamento das revisões
           </div>
         )}
         {/* Progress */}
@@ -652,9 +674,10 @@ function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
         {/* Card */}
         {sortCard && (
           <div
-            className="bg-surface border border-warning/20 rounded-card p-6 min-h-[140px] flex flex-col justify-center cursor-pointer hover:border-warning/40 transition-colors"
+            className="relative bg-surface border border-warning/20 rounded-card p-6 min-h-[140px] flex flex-col justify-center cursor-pointer hover:border-warning/40 transition-colors"
             onClick={() => setFlipped(f => !f)}
           >
+            <FavStar id={sortCard.id} className="absolute top-3 right-3" />
             {!flipped ? (
               <div className="space-y-2 text-center">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-muted">Conceito</div>
@@ -811,7 +834,7 @@ function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
 
         {practice && (
           <div className="text-[11px] text-center px-3 py-1.5 rounded-sm border border-primary/30 bg-primary/5 text-primary">
-            🔁 Repetição para fixar: não altera o agendamento das revisões
+            {favTraining ? '⭐ Treino de favoritos' : '🔁 Repetição para fixar'}: não altera o agendamento das revisões
           </div>
         )}
         {/* Banner */}
@@ -833,10 +856,11 @@ function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
 
         {/* Card */}
         <div
-          className="bg-surface rounded-card p-6 min-h-[160px] flex flex-col justify-center cursor-pointer transition-colors"
+          className="relative bg-surface rounded-card p-6 min-h-[160px] flex flex-col justify-center cursor-pointer transition-colors"
           style={{ border: `1px solid ${reviewFlip ? meta.border : 'rgba(255,255,255,0.07)'}` }}
           onClick={() => setReviewFlip(f => !f)}
         >
+          <FavStar id={revCard.id} className="absolute top-3 right-3" />
           {!reviewFlip ? (
             <div className="space-y-2 text-center">
               <div className="text-[10px] font-bold uppercase tracking-widest text-muted">Conceito</div>
@@ -911,13 +935,14 @@ function TabRevisar() {
 
   // Agrupa por "disc__mat", calcula due total e due p/ matéria
   const groups = useMemo(() => {
-    const map = new Map<string, { disc: string; mat: string; total: number; due: number }>()
+    const map = new Map<string, { disc: string; mat: string; total: number; due: number; fav: number }>()
     for (const c of conceitos) {
       const key = `${c.disc}__${c.mat}`
-      if (!map.has(key)) map.set(key, { disc: c.disc, mat: c.mat, total: 0, due: 0 })
+      if (!map.has(key)) map.set(key, { disc: c.disc, mat: c.mat, total: 0, due: 0, fav: 0 })
       const g = map.get(key)!
       g.total++
       if (isDue(c.reviews)) g.due++
+      if (c.favorito) g.fav++
     }
     return [...map.values()].sort((a, b) =>
       a.disc.localeCompare(b.disc) || a.mat.localeCompare(b.mat)
@@ -932,6 +957,11 @@ function TabRevisar() {
   const [partDone, setPartDone] = useState(0)   // partes concluídas nesta visita
   const [practice, setPractice] = useState(false)   // repetição de um deck para fixar
   const [runKey,   setRunKey]   = useState(0)       // reinicia a sessão ao repetir
+  const [repeating, setRepeating] = useState(false) // sessão atual é uma repetição
+  // Só favoritos: treina os cards marcados com ★, sem alterar o agendamento (SRS)
+  const [favOnly,  setFavOnly]  = useState(false)
+  const [favRun,   setFavRun]   = useState(false)   // sessão atual começou em "só favoritos"
+  const favTotal = useMemo(() => conceitos.filter(c => c.favorito).length, [conceitos])
 
   // Agrupa por disc para exibição
   const byDisc = useMemo(() => {
@@ -945,7 +975,8 @@ function TabRevisar() {
 
   // Conceitos das matérias escolhidas (ou de todas), ainda não vistos nesta visita
   const keys = selected.size > 0 ? selected : new Set(groups.map(g => `${g.disc}__${g.mat}`))
-  const pool = reviewOrder(conceitos.filter(c => keys.has(`${c.disc}__${c.mat}`) && !seen.has(c.id)))
+  const pool = reviewOrder(conceitos.filter(c =>
+    keys.has(`${c.disc}__${c.mat}`) && !seen.has(c.id) && (!favOnly || c.favorito)))
   const nextPart = chunk > 0 ? pool.slice(0, chunk) : pool
   const poolDue  = pool.filter(c => isDue(c.reviews)).length
 
@@ -956,8 +987,10 @@ function TabRevisar() {
 
   function handleFinish() {
     setQueue(null)
-    if (!practice) setPartDone(n => n + 1)
+    if (!repeating) setPartDone(n => n + 1)
     setPractice(false)
+    setRepeating(false)
+    setFavRun(false)
   }
 
   // Repete o mesmo deck em modo treino, com os dados atuais (sem os excluídos)
@@ -965,8 +998,9 @@ function TabRevisar() {
     const byId = new Map(conceitos.map(c => [c.id, c]))
     const again = ids.map(id => byId.get(id)).filter((c): c is Conceito => !!c)
     if (!again.length) return handleFinish()
-    if (!practice) setPartDone(n => n + 1)
+    if (!repeating) setPartDone(n => n + 1)
     setPractice(true)
+    setRepeating(true)
     setRunKey(k => k + 1)
     setQueue(again)
   }
@@ -974,6 +1008,10 @@ function TabRevisar() {
   function startReview() {
     if (!nextPart.length) return
     setSeen(prev => new Set([...prev, ...nextPart.map(c => c.id)]))
+    setPractice(favOnly)
+    setFavRun(favOnly)
+    setRepeating(false)
+    setRunKey(k => k + 1)
     setQueue(nextPart)
   }
 
@@ -983,8 +1021,15 @@ function TabRevisar() {
     setSelected(new Set())
   }
 
+  // Trocar o modo recomeça a visita: os favoritos podem já ter passado como "vistos"
+  function toggleFavOnly() {
+    setFavOnly(f => !f)
+    setSeen(new Set())
+    setPartDone(0)
+  }
+
   if (queue !== null) {
-    return <TriageSession key={runKey} queue={queue} onFinish={handleFinish} onRepeat={handleRepeat} practice={practice} />
+    return <TriageSession key={runKey} queue={queue} onFinish={handleFinish} onRepeat={handleRepeat} practice={practice} favTraining={favRun} />
   }
 
   if (conceitos.length === 0) {
@@ -1016,6 +1061,27 @@ function TabRevisar() {
       <div className="text-[12px] text-muted">
         Selecione as matérias que quer revisar, ou deixe tudo desmarcado para revisar todas.
       </div>
+
+      <button
+        onClick={toggleFavOnly}
+        disabled={favTotal === 0 && !favOnly}
+        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-card border text-left transition-all disabled:opacity-50 ${
+          favOnly ? 'border-warning/60 bg-warning/10' : 'border-border bg-surface hover:bg-surface2'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className={`text-[18px] leading-none ${favOnly ? 'text-warning' : 'text-dim'}`}>{favOnly ? '★' : '☆'}</span>
+          <div>
+            <div className="text-[13px] font-bold text-text">Só favoritos</div>
+            <div className="text-[11px] text-muted">
+              {favTotal === 0
+                ? 'Marque cards com ☆ durante a revisão para treinar só eles'
+                : 'Treino livre: não altera o agendamento das revisões'}
+            </div>
+          </div>
+        </div>
+        <span className="text-[11px] font-bold text-warning shrink-0">{favTotal} ★</span>
+      </button>
 
       {/* Lista de matérias */}
       <div className="space-y-3">
@@ -1061,7 +1127,10 @@ function TabRevisar() {
                     <span className="text-[13px] font-medium">{g.mat}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {g.due > 0 && (
+                    {g.fav > 0 && (
+                      <span className="text-[10px] font-bold text-warning" title="Favoritos">★ {g.fav}</span>
+                    )}
+                    {!favOnly && g.due > 0 && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning/20 text-warning border border-warning/30">
                         {g.due} vencido{g.due !== 1 ? 's' : ''}
                       </span>
@@ -1117,15 +1186,17 @@ function TabRevisar() {
           className="w-full py-3 rounded-card font-bold text-[14px] text-white bg-gradient-to-r from-primary2 to-primary hover:brightness-110 disabled:opacity-40 transition"
         >
           {nextPart.length === 0
-            ? 'Nada para revisar nessas matérias'
+            ? (favOnly ? 'Nenhum favorito nessas matérias' : 'Nada para revisar nessas matérias')
             : <>
-                ▶ {partDone > 0 ? 'Continuar: próxima parte' : 'Revisar'} · {nextPart.length} conceito{nextPart.length !== 1 ? 's' : ''}
+                ▶ {partDone > 0 ? 'Continuar: próxima parte' : favOnly ? 'Treinar favoritos' : 'Revisar'} · {nextPart.length} conceito{nextPart.length !== 1 ? 's' : ''}
                 {pool.length > nextPart.length && <span className="opacity-80"> de {pool.length}</span>}
               </>}
         </button>
         {nextPart.length > 0 && (
           <div className="text-[11px] text-muted text-center">
-            {poolDue > 0
+            {favOnly
+              ? 'Só os cards marcados com ★'
+              : poolDue > 0
               ? `Os vencidos vêm primeiro (${poolDue} no total)`
               : 'Nenhum vencido: os que vencem antes vêm primeiro'}
             {chunk > 0 && pool.length > chunk && ` · ${Math.ceil(pool.length / chunk)} partes de até ${chunk}`}

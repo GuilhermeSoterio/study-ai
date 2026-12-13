@@ -29,6 +29,7 @@ export interface Conceito {
   titulo: string
   conteudo: string
   reviews: FlashcardReview[]
+  favorito?: boolean
 }
 
 // Nível de estudo por matéria, por disciplina: disc → mat → nível (1, 2, 3…)
