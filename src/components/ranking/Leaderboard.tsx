@@ -823,21 +823,19 @@ export function Leaderboard() {
                       <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
                         {v.conceitos === 1 ? 'conceito' : 'conceitos'}
                       </div>
+                      {revMapNow && !activeKey && (() => {
+                        const sec = revMapNow.get(entry.user_id) ?? 0
+                        return (
+                          <div
+                            className="text-[10px] text-dim tabular-nums mt-0.5"
+                            title={`${formatDuration(sec)} revisando conceitos${mode === 'season' ? ' na temporada' : ''} (tempo ativo)`}
+                          >
+                            ⏱ {formatDuration(sec)}
+                          </div>
+                        )
+                      })()}
                     </div>
                   )}
-                  {revMapNow && !activeKey && (() => {
-                    const sec = revMapNow.get(entry.user_id) ?? 0
-                    return (
-                      <div title={`${formatDuration(sec)} revisando conceitos${mode === 'season' ? ' na temporada' : ''} (tempo ativo)`}>
-                        <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: sec > 0 ? '#2b8fb3' : 'rgb(var(--color-dim))' }}>
-                          {formatDuration(sec)}
-                        </div>
-                        <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
-                          revisão
-                        </div>
-                      </div>
-                    )
-                  })()}
                   {achMap && !activeKey && (() => {
                     const n = achMap.get(entry.user_id) ?? 0
                     return (

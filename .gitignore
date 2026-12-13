@@ -7,3 +7,6 @@ node_modules/
 Novo Documento de Texto.txt
 .env
 extension.pem
+
+.vercel
+.env*
