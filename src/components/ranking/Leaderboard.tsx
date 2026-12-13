@@ -8,6 +8,7 @@ import { currentStreakFrom } from '@/lib/utils'
 import { getDiscIcon } from '@/lib/discIcon'
 import { RowFire, ON_FIRE_MIN } from '@/components/ui/OnFire'
 import { evaluateAchievements, streaksFromDates, ACHIEVEMENT_TOTAL } from '@/hooks/useAchievements'
+import { formatDuration } from '@/lib/reviewTime'
 import { computeWeeklyTitles, weekBounds, weekEnd, type TitleWinner, type TitleDef, type WeeklyRow } from '@/lib/weeklyTitles'
 
 interface RankingEntry {
@@ -400,6 +401,9 @@ export function Leaderboard() {
   const [weeklyRows,  setWeeklyRows]  = useState<WeeklyRow[] | null>(null)
   const [achGeral,    setAchGeral]    = useState<Map<string, number> | null>(null)
   const [achSeason,   setAchSeason]   = useState<Map<string, number> | null>(null)
+  // Tempo de revisão de conceitos (segundos) por usuário; null = função ainda não existe
+  const [revGeral,    setRevGeral]    = useState<Map<string, number> | null>(null)
+  const [revSeason,   setRevSeason]   = useState<Map<string, number> | null>(null)
   const [loading,     setLoading]     = useState(true)
   const [error,       setError]       = useState<string | null>(null)
   const [editingName, setEditingName] = useState(false)
@@ -411,7 +415,7 @@ export function Leaderboard() {
     setLoading(true)
     setError(null)
     const wb = weekBounds()
-    const [g, t, x, dg, ds, wk, ag, as] = await Promise.all([
+    const [g, t, x, dg, ds, wk, ag, as, rg, rs] = await Promise.all([
       supabase.rpc('get_ranking'),
       SEASON_START ? supabase.rpc('get_ranking_since', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
       supabase.rpc('get_ranking_extras', { p_since: null }),
@@ -420,7 +424,14 @@ export function Leaderboard() {
       supabase.rpc('get_weekly_stats', { p_start: wb.before }),
       supabase.rpc('get_ranking_achievements', { p_since: null }),
       SEASON_START ? supabase.rpc('get_ranking_achievements', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
+      supabase.rpc('get_ranking_review_time', { p_since: null }),
+      SEASON_START ? supabase.rpc('get_ranking_review_time', { p_since: SEASON_START }) : Promise.resolve({ data: [], error: null }),
     ])
+    const revMap = (rows: unknown) => new Map(
+      ((rows ?? []) as { user_id: string; seconds: number }[]).map(r => [r.user_id, Number(r.seconds)]),
+    )
+    setRevGeral(rg.error ? null : revMap(rg.data))
+    setRevSeason(rs.error ? null : revMap(rs.data))
     setAchGeral(ag.error ? null : countAchievements((ag.data ?? []) as AchRow[]))
     setAchSeason(as.error ? null : countAchievements((as.data ?? []) as AchRow[]))
     setWeeklyRows(wk.error ? null : (wk.data ?? []) as WeeklyRow[])
@@ -498,6 +509,7 @@ export function Leaderboard() {
 
   // Números de cada usuário no recorte atual (todas as disciplinas ou uma só)
   const achMap = mode === 'season' && SEASON_START ? achSeason : achGeral
+  const revMapNow = mode === 'season' && SEASON_START ? revSeason : revGeral
   const view = (e: RankingEntry) => {
     const um = discIdx.byUser.get(e.user_id)
     if (activeKey) {
@@ -813,6 +825,19 @@ export function Leaderboard() {
                       </div>
                     </div>
                   )}
+                  {revMapNow && !activeKey && (() => {
+                    const sec = revMapNow.get(entry.user_id) ?? 0
+                    return (
+                      <div title={`${formatDuration(sec)} revisando conceitos${mode === 'season' ? ' na temporada' : ''} (tempo ativo)`}>
+                        <div className="text-[20px] font-black tabular-nums leading-none" style={{ color: sec > 0 ? '#2b8fb3' : 'rgb(var(--color-dim))' }}>
+                          {formatDuration(sec)}
+                        </div>
+                        <div className="text-[9px] text-muted uppercase tracking-wider mt-0.5">
+                          revisão
+                        </div>
+                      </div>
+                    )
+                  })()}
                   {achMap && !activeKey && (() => {
                     const n = achMap.get(entry.user_id) ?? 0
                     return (

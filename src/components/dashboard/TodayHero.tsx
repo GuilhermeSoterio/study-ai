@@ -4,6 +4,7 @@ import { useStore } from '@/store'
 import { useStats } from '@/hooks/useStats'
 import { dueCount } from '@/lib/srs'
 import { studyNow, STUDY_DAY_START_HOUR } from '@/lib/utils'
+import { useMyReviewTime, formatDuration } from '@/lib/reviewTime'
 
 // Faixa "Hoje": o ponto focal do painel. Meta do dia, sequência e a próxima ação.
 
@@ -54,6 +55,7 @@ export function TodayHero() {
   const conceitos = useStore(s => s.conceitos)
   const { todayTotal, dailyPct, streak, bestStreak } = useStats()
   const left = useDayCountdown()
+  const reviewTime = useMyReviewTime()   // null enquanto a tabela não existir
 
   const done    = daily > 0 && todayTotal >= daily
   const missing = Math.max(0, daily - todayTotal)
@@ -89,6 +91,19 @@ export function TodayHero() {
             <div className="text-[12px] text-muted">Recorde: {bestStreak} {bestStreak === 1 ? 'dia' : 'dias'}</div>
           </div>
         </div>
+
+        {/* Tempo revisando conceitos (timer da aba Revisar) */}
+        {reviewTime && (
+          <div className="flex items-center gap-3 md:pr-6 md:border-r border-border" title="Tempo ativo revisando conceitos">
+            <span className="text-[26px] leading-none select-none" aria-hidden="true">⏱</span>
+            <div>
+              <div className="text-[20px] font-black text-text leading-tight tabular-nums">
+                {formatDuration(reviewTime.today)} <span className="text-[14px] font-semibold text-muted">revisando</span>
+              </div>
+              <div className="text-[12px] text-muted">Na temporada: {formatDuration(reviewTime.season)}</div>
+            </div>
+          </div>
+        )}
 
         {/* Próxima ação */}
         <div className="flex flex-col sm:flex-row md:flex-col lg:flex-row gap-2 md:w-auto">

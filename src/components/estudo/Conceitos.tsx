@@ -4,6 +4,7 @@ import { useStore } from '@/store'
 import { isDue, dueCount, calcNextDue } from '@/lib/srs'
 import type { Conceito } from '@/types'
 import { SEFAZ_DISC, discOptionLabel } from '@/lib/skillTreeSefaz'
+import { useReviewTimer, formatClock } from '@/lib/reviewTime'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -418,8 +419,62 @@ function DeckVisual({ count, pileKey, large = false }: { count: number; pileKey:
 
 // ── Sessão de triagem (3 baralhos) ────────────────────────────────────────────
 
-function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () => void }) {
+// Excluir o conceito no meio da revisão (às vezes só na revisão se nota que o card
+// não faz sentido). Confirmação inline; a exclusão é permanente.
+function DeleteDuringReview({ onConfirm }: { onConfirm: () => void }) {
+  const [confirming, setConfirming] = useState(false)
+  if (!confirming) {
+    return (
+      <div className="text-center">
+        <button onClick={() => setConfirming(true)}
+          className="text-[11px] text-muted hover:text-danger transition-colors">
+          🗑 Excluir este conceito
+        </button>
+      </div>
+    )
+  }
+  return (
+    <div className="flex items-center justify-center gap-2 flex-wrap">
+      <span className="text-[11px] text-danger">Excluir permanentemente? Não dá para desfazer.</span>
+      <button onClick={onConfirm}
+        className="text-[11px] font-bold text-danger border border-danger/50 px-3 py-1 rounded-sm hover:bg-danger/10">
+        Excluir
+      </button>
+      <button onClick={() => setConfirming(false)}
+        className="text-[11px] text-muted border border-border px-3 py-1 rounded-sm hover:text-text">
+        Cancelar
+      </button>
+    </div>
+  )
+}
+
+// Relógio da sessão de revisão (tempo ativo; vira métrica no painel e no ranking)
+function TimerPill({ seconds, idle }: { seconds: number; idle: boolean }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-sm border"
+      style={idle
+        ? { color: 'rgb(var(--color-dim))', borderColor: 'rgba(255,255,255,0.08)' }
+        : { color: 'rgb(var(--color-text))', borderColor: 'rgba(255,255,255,0.15)' }}
+      title={idle ? 'Pausado: aba oculta ou 2 min sem interação' : 'Tempo de revisão desta sessão'}
+    >
+      ⏱ {formatClock(seconds)}{idle && ' ⏸'}
+    </span>
+  )
+}
+
+// `practice`: repetição de um deck já revisado, só para fixar. Não grava revisão
+// (o SRS aumenta o intervalo a cada revisão, e repetir no mesmo dia o inflaria).
+function TriageSession({ queue, onFinish, onRepeat, practice = false }: {
+  queue: Conceito[]
+  onFinish: () => void
+  onRepeat: (ids: string[]) => void
+  practice?: boolean
+}) {
   const updateConceito = useStore(s => s.updateConceito)
+  const removeConceito = useStore(s => s.removeConceito)
+  const timer          = useReviewTimer(practice)
+  const clock          = <TimerPill seconds={timer.seconds} idle={timer.idle} />
 
   const [phase,         setPhase]         = useState<SortPhase>('sorting')
   const [sortIdx,       setSortIdx]       = useState(0)
@@ -429,19 +484,33 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
   const [reviewIdx,     setReviewIdx]     = useState(0)
   const [reviewFlip,    setReviewFlip]    = useState(false)
   const [reviewedPiles, setReviewedPiles] = useState<Set<PileKey>>(new Set())
+  const [deletedIds,    setDeletedIds]    = useState<Set<string>>(new Set())
+  const deletedCount = deletedIds.size
 
   const sortCard = queue[sortIdx] ?? null
   const sortPct  = queue.length > 0 ? (sortIdx / queue.length) * 100 : 0
 
   function classify(pile: PileKey) {
     if (!sortCard) return
-    if (pile === 'easy') {
+    timer.markCard()
+    if (pile === 'easy' && !practice) {
       const nextDue = calcNextDue(sortCard.reviews ?? [], 3)
       updateConceito(sortCard.id, {
         reviews: [...(sortCard.reviews ?? []), { ts: Date.now(), rating: 3 as const, nextDue }],
       })
     }
     setPiles(prev => ({ ...prev, [pile]: [...prev[pile], sortCard] }))
+    setFlipped(false)
+    const next = sortIdx + 1
+    setSortIdx(next)
+    if (next >= queue.length) setPhase('select')
+  }
+
+  function deleteSortCard() {
+    if (!sortCard) return
+    timer.markCard()
+    removeConceito(sortCard.id)
+    setDeletedIds(prev => new Set([...prev, sortCard.id]))
     setFlipped(false)
     const next = sortIdx + 1
     setSortIdx(next)
@@ -459,12 +528,15 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
     const key         = reviewingKey!
     const currentPile = piles[key]
     const card        = currentPile[reviewIdx]
+    timer.markCard()
 
-    // Apply SRS
-    const nextDue = calcNextDue(card.reviews ?? [], rating)
-    updateConceito(card.id, {
-      reviews: [...(card.reviews ?? []), { ts: Date.now(), rating, nextDue }],
-    })
+    // Apply SRS (não na repetição de treino)
+    if (!practice) {
+      const nextDue = calcNextDue(card.reviews ?? [], rating)
+      updateConceito(card.id, {
+        reviews: [...(card.reviews ?? []), { ts: Date.now(), rating, nextDue }],
+      })
+    }
 
     // Move card to target pile based on rating:
     //   Fácil  (3) → easy  (always)
@@ -474,6 +546,24 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
       rating === 3 ? 'easy' :
       rating === 1 && key !== 'hard' ? 'hard' :
       null  // consumed
+
+    takeFromPile(key, targetPile)
+  }
+
+  function deleteReviewCard() {
+    const key  = reviewingKey!
+    const card = piles[key][reviewIdx]
+    if (!card) return
+    timer.markCard()
+    removeConceito(card.id)
+    setDeletedIds(prev => new Set([...prev, card.id]))
+    takeFromPile(key, null)
+  }
+
+  // Tira o card atual da pilha em revisão e, se houver, o põe em `targetPile`.
+  function takeFromPile(key: 'hard' | 'medium', targetPile: PileKey | null) {
+    const currentPile = piles[key]
+    const card        = currentPile[reviewIdx]
 
     // Remove card from current pile (posição removida, próximo card sobe ao mesmo índice)
     const newCurrentPile = currentPile.filter((_, i) => i !== reviewIdx)
@@ -504,9 +594,17 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
         {/* Header */}
         <div className="flex items-center justify-between">
           <button onClick={onFinish} className="text-[11px] text-muted hover:text-text transition-colors">← Matérias</button>
-          <span className="text-[11px] text-muted">{sortIdx + 1} / {queue.length}</span>
+          <div className="flex items-center gap-2">
+            {clock}
+            <span className="text-[11px] text-muted">{sortIdx + 1} / {queue.length}</span>
+          </div>
         </div>
 
+        {practice && (
+          <div className="text-[11px] text-center px-3 py-1.5 rounded-sm border border-primary/30 bg-primary/5 text-primary">
+            🔁 Repetição para fixar: não altera o agendamento das revisões
+          </div>
+        )}
         {/* Progress */}
         <div className="bg-surface3 rounded-full h-1 overflow-hidden">
           <div className="bg-warning h-full rounded-full transition-all duration-300" style={{ width: `${sortPct}%` }} />
@@ -592,6 +690,8 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
             Revelar
           </button>
         )}
+
+        {sortCard && <DeleteDuringReview key={sortCard.id} onConfirm={deleteSortCard} />}
       </div>
     )
   }
@@ -603,6 +703,8 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
     const allDone       = !hardPending && !mediumPending
 
     const remaining = queue.length - sortIdx
+    // Repete só o que já passou pela triagem (sem os excluídos)
+    const repeatIds = queue.slice(0, sortIdx).map(c => c.id).filter(id => !deletedIds.has(id))
 
     return (
       <div className="max-w-xl mx-auto space-y-5">
@@ -610,6 +712,7 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
         <div className="flex items-center justify-between">
           <button onClick={onFinish} className="text-[11px] text-muted hover:text-text transition-colors">← Matérias</button>
           <div className="flex items-center gap-2">
+            {clock}
             {remaining > 0 && (
               <button
                 onClick={() => setPhase('sorting')}
@@ -619,7 +722,9 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
                 ↩ Continuar triagem ({remaining} restantes)
               </button>
             )}
-            <span className="text-[11px] text-muted">{sortIdx} classificados</span>
+            <span className="text-[11px] text-muted">
+              {sortIdx - deletedCount} classificados{deletedCount > 0 && ` · ${deletedCount} excluído${deletedCount !== 1 ? 's' : ''}`}
+            </span>
           </div>
         </div>
 
@@ -640,7 +745,7 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
                 </div>
                 {key === 'easy' ? (
                   <div className="text-[10px] font-semibold text-center" style={{ color: count > 0 ? m.color : 'rgba(100,90,120,0.5)' }}>
-                    {count > 0 ? '✓ SRS aplicado' : '—'}
+                    {count > 0 ? (practice ? '✓ Fixado' : '✓ SRS aplicado') : '—'}
                   </div>
                 ) : isDone ? (
                   <div className="text-[11px] font-bold text-success">✓ Revisado</div>
@@ -663,6 +768,13 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
           <p className="text-[11px] text-muted text-center">
             Escolha um baralho para revisar. Cards <span style={{ color: PILE_META.easy.color }}>Fáceis</span> já tiveram o SRS aplicado e não precisam de revisão agora.
           </p>
+        )}
+
+        {repeatIds.length > 0 && (
+          <button onClick={() => onRepeat(repeatIds)}
+            className="w-full py-2.5 rounded-card border border-primary/40 bg-primary/10 text-[13px] font-bold text-primary hover:bg-primary/15 transition-colors">
+            🔁 Repetir {repeatIds.length === 1 ? 'este card' : `estes ${repeatIds.length} cards`} para fixar
+          </button>
         )}
 
         <button onClick={onFinish}
@@ -691,9 +803,17 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
             className="text-[11px] text-muted hover:text-text transition-colors">
             ← Baralhos
           </button>
-          <span className="text-[11px] text-muted">{reviewIdx + 1} / {pile.length}</span>
+          <div className="flex items-center gap-2">
+            {clock}
+            <span className="text-[11px] text-muted">{reviewIdx + 1} / {pile.length}</span>
+          </div>
         </div>
 
+        {practice && (
+          <div className="text-[11px] text-center px-3 py-1.5 rounded-sm border border-primary/30 bg-primary/5 text-primary">
+            🔁 Repetição para fixar: não altera o agendamento das revisões
+          </div>
+        )}
         {/* Banner */}
         <div className="flex items-center gap-2 px-3 py-2 rounded-sm"
           style={{ background: meta.bg, border: `1px solid ${meta.border}` }}>
@@ -753,6 +873,8 @@ function TriageSession({ queue, onFinish }: { queue: Conceito[]; onFinish: () =>
             Revelar
           </button>
         )}
+
+        <DeleteDuringReview key={revCard.id} onConfirm={deleteReviewCard} />
       </div>
     )
   }
@@ -808,6 +930,8 @@ function TabRevisar() {
   // Conceitos já revisados nesta visita: a próxima parte não os repete
   const [seen,     setSeen]     = useState<Set<string>>(new Set())
   const [partDone, setPartDone] = useState(0)   // partes concluídas nesta visita
+  const [practice, setPractice] = useState(false)   // repetição de um deck para fixar
+  const [runKey,   setRunKey]   = useState(0)       // reinicia a sessão ao repetir
 
   // Agrupa por disc para exibição
   const byDisc = useMemo(() => {
@@ -832,7 +956,19 @@ function TabRevisar() {
 
   function handleFinish() {
     setQueue(null)
-    setPartDone(n => n + 1)
+    if (!practice) setPartDone(n => n + 1)
+    setPractice(false)
+  }
+
+  // Repete o mesmo deck em modo treino, com os dados atuais (sem os excluídos)
+  function handleRepeat(ids: string[]) {
+    const byId = new Map(conceitos.map(c => [c.id, c]))
+    const again = ids.map(id => byId.get(id)).filter((c): c is Conceito => !!c)
+    if (!again.length) return handleFinish()
+    if (!practice) setPartDone(n => n + 1)
+    setPractice(true)
+    setRunKey(k => k + 1)
+    setQueue(again)
   }
 
   function startReview() {
@@ -848,7 +984,7 @@ function TabRevisar() {
   }
 
   if (queue !== null) {
-    return <TriageSession queue={queue} onFinish={handleFinish} />
+    return <TriageSession key={runKey} queue={queue} onFinish={handleFinish} onRepeat={handleRepeat} practice={practice} />
   }
 
   if (conceitos.length === 0) {
