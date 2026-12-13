@@ -1,45 +1,61 @@
-import { useId } from 'react'
-
 // Fogo do "Imparável": usado no Ranking (bloco da pessoa) e no resumo do dia.
 // Estilos em index.css (.row-fire*, .row-on-fire, .onfire-chip).
+//
+// Visual "Brasa + Lava": um calor que sobe dos cantos de baixo e pulsa devagar,
+// bolhas de magma deslizando pela base, uma linha incandescente no rodapé e
+// brasas subindo. Sem chamas desenhadas, para não brigar com os números.
 
 // Quem está há ON_FIRE_MIN+ dias seguidos estudando ganha o bloco pegando fogo.
 export const ON_FIRE_MIN = 5
 
-// Línguas de fogo ao longo da base do bloco: posição (%), largura, altura, atraso
-const FIRE_TONGUES = [
-  [2, 9, 62, 0.0], [9, 12, 88, 0.35], [18, 8, 55, 0.7], [25, 13, 96, 0.15], [35, 9, 66, 0.55],
-  [43, 12, 82, 0.25], [52, 8, 58, 0.8], [59, 13, 92, 0.05], [69, 9, 64, 0.45], [77, 12, 86, 0.3],
-  [86, 9, 60, 0.65], [92, 11, 80, 0.1],
-] as const
+// Brasas subindo: posição (%), tamanho (px), duração (s), atraso (s), deriva
+// horizontal (px) e altura da subida (px). Variadas para não parecer em fila.
+const EMBERS: [number, number, number, number, number, number][] = [
+  [2.0, 4, 4.1, 1.58, -14, 60],
+  [39.3, 2, 2.93, 0.23, 10, 75],
+  [76.6, 2, 2.37, 1.67, -10, 60],
+  [17.9, 4, 2.32, 2.26, -10, 130],
+  [55.2, 2, 3.35, 1.59, -10, 60],
+  [92.5, 3, 2.78, 0.58, -14, 130],
+  [33.8, 3, 3.32, 2.73, -14, 130],
+  [71.1, 3, 2.94, 2.19, -14, 130],
+  [12.4, 2, 3.44, 1.99, 10, 110],
+  [49.7, 4, 3.13, 3.69, -6, 90],
+  [87.0, 3, 3.79, 2.8, -10, 60],
+  [28.3, 3, 3.25, 3.5, 16, 110],
+  [65.6, 3, 3.42, 0.29, 10, 110],
+  [6.9, 3, 3.71, 0.61, 6, 110],
+  [44.2, 2, 4.12, 0.31, 10, 130],
+  [81.5, 4, 2.88, 1.4, 6, 130],
+  [22.8, 5, 2.34, 0.37, -6, 110],
+  [60.1, 2, 2.32, 2.81, 16, 130],
+  [97.4, 5, 2.77, 1.54, 16, 90],
+  [38.7, 2, 4.08, 1.42, 10, 60],
+  [76.0, 5, 2.32, 3.07, -10, 75],
+  [17.3, 4, 2.98, 3.49, -14, 75],
+  [54.6, 5, 3.0, 1.11, -10, 110],
+  [91.9, 3, 3.61, 3.95, 16, 110],
+  [33.2, 3, 2.5, 0.7, -10, 75],
+  [70.5, 2, 3.17, 2.36, -6, 90],
+]
 
 export function RowFire({ className = '-z-10' }: { className?: string }) {
-  const uid = useId().replace(/:/g, '')
   return (
     <div className={`row-fire ${className}`} aria-hidden="true">
-      <div className="row-fire-glow" />
-      <svg className="row-fire-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <defs>
-          <linearGradient id={`rf${uid}`} x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%"   stopColor="#ff3d00" stopOpacity="0.85" />
-            <stop offset="45%"  stopColor="#ff8a1f" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#ffd25a" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {FIRE_TONGUES.map(([x, w, h, d], i) => (
-          <path
-            key={i}
-            className="row-fire-tongue"
-            style={{ animationDelay: `${d}s`, animationDuration: `${0.9 + (i % 4) * 0.18}s` }}
-            fill={`url(#rf${uid})`}
-            d={`M${x} 100 C${x} ${100 - h * 0.45} ${x + w * 0.2} ${100 - h * 0.7} ${x + w / 2} ${100 - h} C${x + w * 0.8} ${100 - h * 0.7} ${x + w} ${100 - h * 0.45} ${x + w} 100 Z`}
-          />
-        ))}
-      </svg>
-      {[8, 22, 37, 51, 66, 80, 93].map((left, i) => (
-        <span key={i} className="row-fire-ember" style={{ left: `${left}%`, animationDelay: `${(i * 0.37) % 2}s` }} />
+      <div className="row-fire-heat" />
+      <div className="row-fire-lava" />
+      <div className="row-fire-line" />
+      {EMBERS.map(([left, size, dur, delay, dx, rise], i) => (
+        <span
+          key={i}
+          className="row-fire-ember"
+          style={{
+            left: `${left}%`, width: size, height: size,
+            animationDuration: `${dur}s`, animationDelay: `${delay}s`,
+            ['--dx' as string]: `${dx}px`, ['--rise' as string]: `-${rise}px`,
+          }}
+        />
       ))}
     </div>
   )
 }
-
