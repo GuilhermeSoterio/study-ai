@@ -5,11 +5,12 @@ import {
   SquaresFour, Notebook,
   CalendarBlank,
   BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks,
+  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks, ShieldCheck,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
 import { useTheme } from '@/hooks/useTheme'
+import { useIsAdmin } from '@/lib/admin'
 import logoMini from '@/assets/logo-mini.png'
 import { AkaCloud } from '@/components/ui/AkatsukiBackdrop'
 
@@ -74,11 +75,19 @@ export function Header() {
   const signOut              = useStore(s => s.signOut)
   const { dark, toggle }     = useTheme()
   const [mobileMenu, setMobileMenu] = useState<string | null>(null)
+  const isAdmin = useIsAdmin(useStore(s => s.userId))
 
-  const activeGroup = GROUPS.find(g =>
+  // Administrador: item extra no grupo Painel, só para quem está em app_admins
+  const groups = isAdmin
+    ? GROUPS.map(g => g.id === 'painel'
+        ? { ...g, items: [...g.items, { path: '/admin', label: 'Admin', Icon: ShieldCheck }] }
+        : g)
+    : GROUPS
+
+  const activeGroup = groups.find(g =>
     g.items.some(item => item.path === pathname) ||
     g.prefixes?.some(p => pathname.startsWith(p)),
-  ) ?? GROUPS[0]
+  ) ?? groups[0]
 
   useEffect(() => { setMobileMenu(null) }, [pathname])
 
@@ -103,7 +112,7 @@ export function Header() {
           <div className="h-px bg-border mx-2 shrink-0" />
 
           <nav className="flex-1 flex flex-col gap-0.5 px-1.5 py-2 overflow-y-auto">
-            {GROUPS.map(group => {
+            {groups.map(group => {
               const isActive = activeGroup.id === group.id
               return (
                 <button
@@ -207,7 +216,7 @@ export function Header() {
 
       {/* ── Mobile sub-menu panel ────────────────────────────────── */}
       {mobileMenu && (() => {
-        const group = GROUPS.find(g => g.id === mobileMenu)!
+        const group = groups.find(g => g.id === mobileMenu)!
         return (
           <>
             <div
@@ -252,7 +261,7 @@ export function Header() {
       {/* ── Mobile bottom nav ────────────────────────────────────── */}
       <nav className="aka-stripe md:hidden fixed bottom-0 left-0 right-0 z-50 bg-surface border-t border-border">
         <div className="flex items-stretch h-16">
-          {GROUPS.map(group => {
+          {groups.map(group => {
             const isActive = activeGroup.id === group.id
             const isOpen   = mobileMenu === group.id
             return (

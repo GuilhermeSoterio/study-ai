@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { setBackendToken } from '@/lib/backendApi'
+import { useTrackLastSeen } from '@/lib/admin'
 import { Header }          from '@/components/layout/Header'
 import { Login }           from '@/components/layout/Login'
 import { RankingSidebar }  from '@/components/layout/RankingSidebar'
@@ -16,6 +17,7 @@ export default function App() {
   const userId  = useStore(s => s.userId)
   const loading = useStore(s => s.loading)
   const loadAll = useStore(s => s.loadAll)
+  useTrackLastSeen(userId)   // último acesso, visto pelo administrador
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
