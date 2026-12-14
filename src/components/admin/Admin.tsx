@@ -99,6 +99,7 @@ export function Admin() {
             <thead>
               <tr className="text-[10px] uppercase tracking-wider text-muted border-b border-border">
                 <th className="text-left font-bold px-3 py-2">Usuário</th>
+                <th className="text-left font-bold px-3 py-2">E-mail</th>
                 <th className="text-left font-bold px-3 py-2">Último acesso</th>
                 <th className="text-left font-bold px-3 py-2">Último login</th>
                 <th className="text-left font-bold px-3 py-2">Últimas questões</th>
@@ -121,8 +122,8 @@ export function Admin() {
                         <span className="font-bold text-text">{u.display_name}</span>
                         <ConcursoBadge name={u.concurso} small />
                       </div>
-                      {u.email && <div className="text-[10px] text-dim">{u.email}</div>}
                     </td>
+                    <td className="px-3 py-2 whitespace-nowrap text-text select-all">{u.email ?? '—'}</td>
                     <td className="px-3 py-2 whitespace-nowrap" title={fmtFull(acc)}>
                       <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: freshColor(acc) }} />
                       {ago(acc)}
@@ -201,6 +202,7 @@ function UserHistory({ user }: { user: AdminUserRow }) {
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <div className="text-[15px] font-black text-text">Histórico de {user.display_name}</div>
+          {user.email && <div className="text-[12px] text-text/80 select-all">{user.email}</div>}
           <div className="text-[11px] text-muted">
             Conta criada em {fmtFull(user.created_at)} · último login {fmtFull(user.last_sign_in_at)} · último acesso {fmtFull(user.last_seen_at)} · {Number(user.conceitos_total)} conceitos cadastrados
           </div>
