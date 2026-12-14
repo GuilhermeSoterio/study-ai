@@ -53,3 +53,7 @@ $func$;
 INSERT INTO streak_fixes (user_id, date, reason)
 VALUES ('6eb8d935-d17d-4309-9ae2-219aeb09e373', '2026-12-13', 'falha na extensão ao registrar questões')
 ON CONFLICT DO NOTHING;
+
+-- Cada usuário lê os próprios ajustes (a tela inicial soma esses dias à sequência)
+DROP POLICY IF EXISTS "own_streak_fixes_select" ON streak_fixes;
+CREATE POLICY "own_streak_fixes_select" ON streak_fixes FOR SELECT USING (auth.uid() = user_id);

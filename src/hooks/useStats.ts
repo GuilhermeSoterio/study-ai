@@ -1,33 +1,19 @@
 import { useMemo } from 'react'
 import { useStore } from '@/store'
-import { localDate, studyNow } from '@/lib/utils'
-import type { SessionStat } from '@/types'
+import { localDate, studyNow, currentStreakFrom } from '@/lib/utils'
 import { useScopedSessionStats, useScopedSessions } from '@/lib/seasonScope'
 
 function todayStr() {
   return localDate()
 }
 
-function calcStreak(stats: SessionStat[]) {
-  const days = new Set(stats.map(s => s.date))
-  let streak = 0
-  const d = studyNow()
-  while (true) {
-    const key = localDate(d)
-    if (!days.has(key)) break
-    streak++
-    d.setDate(d.getDate() - 1)
-  }
-  return streak
-}
-
-function calcBestStreak(stats: SessionStat[]) {
-  if (stats.length < 2) {
-    return stats.length
+function calcBestStreak(days: Set<string>) {
+  if (days.size < 2) {
+    return days.size
   }
 
-  // Obtém datas únicas e as ordena para garantir a sequência correta.
-  const uniqueDays = [...new Set(stats.map(s => s.date))].sort()
+  // Datas únicas, ordenadas para garantir a sequência correta.
+  const uniqueDays = [...days].sort()
 
   let bestStreak = 1
   let currentStreak = 1
@@ -49,6 +35,7 @@ export function useStats() {
   const sessionStats = useScopedSessionStats()
   const sessions     = useScopedSessions()
   const config       = useStore(s => s.config)
+  const streakFixes  = useStore(s => s.streakFixes)
 
   return useMemo(() => {
     const total   = sessionStats.reduce((s, r) => s + r.total, 0)
@@ -72,8 +59,15 @@ export function useStats() {
       .filter(s => s.date >= localDate(monthStart))
       .reduce((s, r) => s + r.total, 0)
 
-    const streak     = calcStreak(sessionStats)
-    const bestStreak = calcBestStreak(sessionStats)
+    // Sequência: mesma regra do ranking (hoje ainda sem estudo não zera; conta
+    // até ontem) e com os dias lançados em streak_fixes (falha de registro).
+    const first      = sessionStats.reduce<string | null>((m, s) => (m === null || s.date < m ? s.date : m), null)
+    const days       = new Set([
+      ...sessionStats.map(s => s.date),
+      ...streakFixes.filter(d => first !== null && d >= first),   // respeita o escopo da temporada
+    ])
+    const streak     = currentStreakFrom(days)
+    const bestStreak = calcBestStreak(days)
     const goalPct    = Math.min(100, Math.round((total / config.big_goal) * 100))
     const dailyPct   = Math.min(100, Math.round((todayTotal / config.daily) * 100))
 
@@ -83,5 +77,5 @@ export function useStats() {
       streak, bestStreak,
       goalPct, dailyPct,
     }
-  }, [sessionStats, sessions, config])
+  }, [sessionStats, sessions, config, streakFixes])
 }

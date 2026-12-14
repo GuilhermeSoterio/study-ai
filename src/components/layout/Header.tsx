@@ -5,7 +5,7 @@ import {
   SquaresFour, Notebook,
   CalendarBlank,
   BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks, ShieldCheck,
+  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks, ShieldCheck, Gear,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
@@ -16,7 +16,8 @@ import { AkaCloud } from '@/components/ui/AkatsukiBackdrop'
 
 type NavItem = { path: string; label: string; Icon: Icon }
 // prefixes: rotas extras que também ativam o grupo (ex.: /perfil/:id → Ranking)
-type Group   = { id: string; label: string; Icon: Icon; items: NavItem[]; prefixes?: string[] }
+// short: rótulo curto na barra inferior do celular
+type Group   = { id: string; label: string; short?: string; Icon: Icon; items: NavItem[]; prefixes?: string[] }
 
 const GROUPS: Group[] = [
   {
@@ -66,6 +67,15 @@ const GROUPS: Group[] = [
       { path: '/ranking', label: 'Ranking', Icon: Trophy },
     ],
     prefixes: ['/perfil/'],
+  },
+  {
+    id: 'config',
+    label: 'Configuração',
+    short: 'Config',
+    Icon: Gear,
+    items: [
+      { path: '/configuracao', label: 'Configuração', Icon: Gear },
+    ],
   },
 ]
 
@@ -288,7 +298,7 @@ export function Header() {
                   className="text-[10px] leading-none font-medium"
                   style={{ color: isActive || isOpen ? '#c8202f' : 'rgb(var(--color-muted))' }}
                 >
-                  {group.label}
+                  {group.short ?? group.label}
                 </span>
               </button>
             )

@@ -177,7 +177,7 @@ export const useStore = create<AppState>()((...a) => ({
 
     set({ userId: user.id, userEmail: user.email ?? null })
 
-    const [sr, ssR, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR, lvlR] = await Promise.all([
+    const [sr, ssR, rankR, concR, cfgR, bancasR, discR, discSupaR, treeR, charR, purgeR, questR, resetsR, qdR, lvlR, fixR] = await Promise.all([
       supabase.from('sessions')
         .select('*')
         .eq('user_id', user.id)
@@ -198,6 +198,7 @@ export const useStore = create<AppState>()((...a) => ({
       supabase.from('stats_resets').select('*').eq('user_id', user.id),
       supabase.from('question_decks').select('*').eq('user_id', user.id).limit(2000),
       supabase.from('mat_levels').select('data').eq('user_id', user.id).maybeSingle(),
+      supabase.from('streak_fixes').select('date').eq('user_id', user.id),
     ])
 
     let cfgData    = cfgR.data
@@ -252,6 +253,7 @@ export const useStore = create<AppState>()((...a) => ({
       sessions:        canonRows((sr.data ?? []) as Session[], canon),
       hasMoreSessions: (sr.data?.length ?? 0) >= 500,
       sessionStats:    canonRows(ssR.data ?? [], canon),
+      streakFixes:     ((fixR.data ?? []) as { date: string }[]).map(f => f.date),
       rankCards:       (rankR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       conceitos:       (concR.data ?? []).map(c => ({ ...c, reviews: c.reviews ?? [] })),
       config:       cfgData    ?? { ...DEFAULT_CONFIG, user_id: user.id },

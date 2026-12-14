@@ -6,7 +6,7 @@ import type { AppState } from '../types'
 import { toast } from '../toastStore'
 
 export type SessionsSlice = Pick<AppState,
-  'sessions' | 'sessionStats' | 'hasMoreSessions' |
+  'sessions' | 'sessionStats' | 'streakFixes' | 'hasMoreSessions' |
   'addSession' | 'updateSession' | 'removeSession' | 'refreshSinceTs' | 'loadMoreSessions'
 >
 
@@ -15,6 +15,7 @@ const PAGE = 500
 export const createSessionsSlice: StateCreator<AppState, [], [], SessionsSlice> = (set, get) => ({
   sessions:        [],
   sessionStats:    [],
+  streakFixes:     [],
   hasMoreSessions: false,
 
   addSession: (session: Session) => {

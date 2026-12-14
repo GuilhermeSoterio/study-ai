@@ -13,6 +13,8 @@ export interface AppState {
   sessions:      Session[]
   /** Todas as sessions, só 6 colunas — para stats all-time e skill tree. */
   sessionStats:  SessionStat[]
+  /** Dias lançados à mão na sequência (falha de registro), tabela streak_fixes */
+  streakFixes:   string[]
   hasMoreSessions: boolean
   addSession:       (session: Session) => void
   updateSession:    (id: string, updates: Partial<Pick<Session, 'correct' | 'total' | 'disc' | 'mat' | 'banca' | 'date' | 'tema' | 'error_type'>>) => void
