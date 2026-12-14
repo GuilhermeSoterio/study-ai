@@ -535,8 +535,8 @@ export function Leaderboard() {
   const daysMap = studyDays ?? new Map<string, string[]>()
   const titlesLast    = weeklyRows ? computeWeeklyTitles(wb.last, weekEnd(wb.last), weeklyRows, daysMap) : []
   const titlesCurrent = weeklyRows ? computeWeeklyTitles(wb.current, wb.today, weeklyRows, daysMap) : []
-  const titlesOf = new Map<string, TitleDef[]>()
-  for (const w of titlesLast) for (const uid of w.userIds) titlesOf.set(uid, [...(titlesOf.get(uid) ?? []), w.def])
+  // Títulos da semana passada não aparecem mais como selos na linha (deixavam o
+  // card alto); continuam no quadro "Títulos da semana" e nas estrelas ao vivo.
   const starsOf = new Map<string, TitleDef[]>()
   for (const w of titlesCurrent) for (const uid of w.userIds) starsOf.set(uid, [...(starsOf.get(uid) ?? []), w.def])
   const people = new Map(geral.map(e => [e.user_id, { name: e.display_name, avatar: e.avatar_url }]))
@@ -769,16 +769,6 @@ export function Leaderboard() {
                       <span aria-hidden="true">🔥</span>Imparável
                     </span>
                   )}
-                  {(titlesOf.get(entry.user_id) ?? []).map(t => (
-                    <span
-                      key={t.id}
-                      className="title-badge inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black whitespace-nowrap"
-                      style={{ background: t.bg, color: t.color, border: `1px solid ${t.color}55` }}
-                      title={`Título da semana passada: ${t.label} — ${t.desc}`}
-                    >
-                      <span aria-hidden="true">{t.icon}</span>{t.label}
-                    </span>
-                  ))}
                   {!activeKey && (() => {
                     const top = topDisc(entry.user_id)
                     if (!top) return null
