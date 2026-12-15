@@ -30,6 +30,7 @@ export interface Conceito {
   conteudo: string
   reviews: FlashcardReview[]
   favorito?: boolean
+  origem_questao_id?: string | null   // conceito criado a partir de uma questão errada
 }
 
 // Nível de estudo por matéria, por disciplina: disc → mat → nível (1, 2, 3…)

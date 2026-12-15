@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '@/store'
 import { isDue, dueCount, calcNextDue } from '@/lib/srs'
 import type { Conceito } from '@/types'
@@ -9,6 +9,15 @@ import { useReviewTimer, formatClock } from '@/lib/reviewTime'
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 type Tab = 'materias' | 'revisar' | 'novo'
+
+// Conceito pré-preenchido a partir de uma questão errada (caderno de erros)
+export interface ConceitoPrefill {
+  disc:      string
+  mat:       string
+  titulo:    string
+  conteudo:  string
+  questaoId: string
+}
 
 const LEVEL_OPTIONS = [1, 2, 3, 4, 5]
 
@@ -1209,19 +1218,25 @@ function TabRevisar() {
 
 // ── Aba: Novo ─────────────────────────────────────────────────────────────────
 
-function TabNovo() {
+function TabNovo({ prefill }: { prefill?: ConceitoPrefill }) {
   const disc         = useStore(s => s.disc)
   const userId       = useStore(s => s.userId)
   const addConceito  = useStore(s => s.addConceito)
+  const navigate     = useNavigate()
 
-  const discNames = Object.keys(disc)
-  const [selDisc,   setSelDisc]   = useState(discNames[0] ?? '')
-  const [selMat,    setSelMat]    = useState(disc[discNames[0]]?.[0] ?? '')
-  const [titulo,    setTitulo]    = useState('')
-  const [conteudo,  setConteudo]  = useState('')
+  // A disciplina/matéria da questão pode não estar na lista (grafia antiga):
+  // entra como opção extra para não trocar de matéria sem querer.
+  const discNames = prefill && !disc[prefill.disc] ? [prefill.disc, ...Object.keys(disc)] : Object.keys(disc)
+  const [selDisc,   setSelDisc]   = useState(prefill?.disc ?? discNames[0] ?? '')
+  const [selMat,    setSelMat]    = useState(prefill?.mat ?? disc[discNames[0]]?.[0] ?? '')
+  const [titulo,    setTitulo]    = useState(prefill?.titulo ?? '')
+  const [conteudo,  setConteudo]  = useState(prefill?.conteudo ?? '')
   const [saved,     setSaved]     = useState(false)
+  const [origem,    setOrigem]    = useState<string | null>(prefill?.questaoId ?? null)
+  const [fromErro,  setFromErro]  = useState(false)   // acabou de salvar um conceito vindo de questão
 
-  const mats  = disc[selDisc] ?? []
+  const baseMats = disc[selDisc] ?? []
+  const mats  = prefill && selDisc === prefill.disc && !baseMats.includes(prefill.mat) ? [prefill.mat, ...baseMats] : baseMats
   const valid = titulo.trim() && conteudo.trim() && selDisc && selMat
 
   function submit(e: React.FormEvent) {
@@ -1236,7 +1251,10 @@ function TabNovo() {
       titulo:   titulo.trim(),
       conteudo: conteudo.trim(),
       reviews:  [],
+      ...(origem ? { origem_questao_id: origem } : {}),
     })
+    setFromErro(!!origem)
+    setOrigem(null)
     setTitulo('')
     setConteudo('')
     setSaved(true)
@@ -1247,6 +1265,11 @@ function TabNovo() {
     <div className="max-w-2xl mx-auto">
       <form onSubmit={submit} className="bg-surface border border-border rounded-card p-6 space-y-4">
         <div className="text-[11px] font-bold uppercase tracking-widest text-muted">Novo Conceito</div>
+        {origem && (
+          <div className="text-[12px] px-3 py-2 rounded-sm border border-danger/30 bg-danger/5 text-text/90">
+            📌 Criando a partir de uma questão errada. Reescreva o que você precisa lembrar: a regra, a pegadinha ou o conceito que faltou.
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
@@ -1304,6 +1327,12 @@ function TabNovo() {
             Salvar Conceito
           </button>
           {saved && <span className="text-success text-sm font-semibold animate-pulse">✓ Salvo!</span>}
+          {fromErro && (
+            <button type="button" onClick={() => navigate('/historico', { state: { sub: 'questoes' } })}
+              className="text-[12px] font-bold text-primary hover:underline">
+              ← Voltar ao caderno de erros
+            </button>
+          )}
         </div>
       </form>
     </div>
@@ -1315,7 +1344,9 @@ function TabNovo() {
 export function Conceitos() {
   const conceitos = useStore(s => s.conceitos)
   // O painel pode abrir direto numa aba (ex.: "Revisar N conceitos")
-  const initialTab = (useLocation().state as { tab?: Tab } | null)?.tab
+  const navState   = useLocation().state as { tab?: Tab; prefill?: ConceitoPrefill } | null
+  const initialTab = navState?.tab
+  const prefill    = navState?.prefill
   const [tab, setTab] = useState<Tab>(initialTab ?? 'novo')
   const due = dueCount(conceitos)
 
@@ -1350,7 +1381,7 @@ export function Conceitos() {
 
       {tab === 'materias' && <TabMaterias />}
       {tab === 'revisar'  && <TabRevisar />}
-      {tab === 'novo'     && <TabNovo />}
+      {tab === 'novo'     && <TabNovo key={prefill?.questaoId ?? 'novo'} prefill={prefill} />}
     </div>
   )
 }

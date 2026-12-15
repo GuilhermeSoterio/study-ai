@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useStore } from '@/store'
+import type { ConceitoPrefill } from '@/components/estudo/Conceitos'
 import { localDate } from '@/lib/utils'
 import type { Questao } from '@/types'
 import { discOptionLabel } from '@/lib/skillTreeSefaz'
@@ -21,6 +23,15 @@ const ERROR_BADGE: Record<ErrorType, { label: string; cls: string }> = {
   distracao:     { label: 'Distração',    cls: 'bg-warning/10 text-warning border-warning/30'     },
   pegadinha:     { label: 'Pegadinha',    cls: 'bg-accent/10 text-accent border-accent/30'        },
   tempo:         { label: 'Tempo',        cls: 'bg-muted/10 text-muted border-muted/30'           },
+}
+
+// Cor da fatia de cada tipo na barra do Raio-X (classes literais para o Tailwind)
+const ERROR_BAR: Record<ErrorType, string> = {
+  nao_sabia:     'bg-danger',
+  interpretacao: 'bg-cyan-400',
+  distracao:     'bg-warning',
+  pegadinha:     'bg-accent',
+  tempo:         'bg-muted',
 }
 
 // ── Registro rápido ────────────────────────────────────────────────────────────
@@ -194,17 +205,33 @@ function QuickRegisterForm({ existingTemas }: { existingTemas: string[] }) {
 
 // ── Painel de classificação (inline) ──────────────────────────────────────────
 
+// Monta o conceito a partir da questão: o usuário só completa "o que lembrar".
+function prefillFrom(q: Questao, enunciado: string, tema: string, errorType: ErrorType | null): ConceitoPrefill {
+  const enun   = enunciado.trim()
+  const titulo = tema.trim() || (enun ? enun.slice(0, 80) + (enun.length > 80 ? '…' : '') : q.mat)
+  const motivo = errorType ? ERROR_OPTIONS.find(o => o.value === errorType)?.label : null
+  const partes = [
+    enun && `Questão (${q.banca}, ${q.date}):\n${enun}`,
+    motivo && `Por que errei: ${motivo}`,
+    'O que lembrar: ',
+  ].filter(Boolean)
+  return { disc: q.disc, mat: q.mat, titulo, conteudo: partes.join('\n\n'), questaoId: q.id }
+}
+
 function ClassifyPanel({
   questao,
   existingTemas,
+  virouConceito,
   onSave,
   onClose,
 }: {
   questao:       Questao
   existingTemas: string[]
+  virouConceito: boolean
   onSave:        (updates: Partial<Questao>) => void
   onClose:       () => void
 }) {
+  const navigate = useNavigate()
   const [enunciado, setEnunciado] = useState(questao.enunciado ?? '')
   const [tema,      setTema]      = useState(questao.tema ?? '')
   const [errorType, setErrorType] = useState<ErrorType | null>(
@@ -218,6 +245,12 @@ function ClassifyPanel({
       error_type: !questao.correto ? errorType : null,
     })
     onClose()
+  }
+
+  // Salva a classificação e abre o form de conceito já preenchido
+  function toConceito() {
+    save()
+    navigate('/conceitos', { state: { tab: 'novo', prefill: prefillFrom(questao, enunciado, tema, errorType) } })
   }
 
   return (
@@ -276,7 +309,21 @@ function ClassifyPanel({
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 pt-1">
+      <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+        {!questao.correto && (
+          virouConceito ? (
+            <span className="mr-auto text-[11px] font-bold text-success">📌 Já virou conceito</span>
+          ) : (
+            <button
+              type="button"
+              onClick={toConceito}
+              title="Cria um conceito com esta questão para revisar com repetição espaçada"
+              className="mr-auto px-3 py-1.5 text-[11px] font-black text-primary border border-primary/40 rounded-sm hover:bg-primary/10 transition-colors"
+            >
+              📌 Virar conceito
+            </button>
+          )
+        )}
         <button
           type="button"
           onClick={onClose}
@@ -301,11 +348,13 @@ function ClassifyPanel({
 
 function QuestaoRow({
   q,
+  virouConceito,
   isExpanded,
   onToggle,
   onDelete,
 }: {
   q:          Questao
+  virouConceito: boolean
   isExpanded: boolean
   onToggle:   () => void
   onDelete:   () => void
@@ -335,7 +384,7 @@ function QuestaoRow({
       <div className="flex justify-center">
         {q.correto
           ? <span className="text-success font-black text-[14px]">✓</span>
-          : <span className="text-danger font-black text-[14px]">✗</span>
+          : <span className="text-danger font-black text-[14px]" title={virouConceito ? 'Errada · já virou conceito' : 'Errada'}>✗{virouConceito && <sup className="text-[9px] ml-px">📌</sup>}</span>
         }
       </div>
 
@@ -418,8 +467,15 @@ export function HistoricoQuestoes() {
   const questoes      = useStore(s => s.questoes)
   const updateQuestao = useStore(s => s.updateQuestao)
   const removeQuestao = useStore(s => s.removeQuestao)
+  const conceitos     = useStore(s => s.conceitos)
+  // Questões que já viraram conceito (evita criar duplicado)
+  const viraram = useMemo(
+    () => new Set(conceitos.map(c => c.origem_questao_id).filter((x): x is string => !!x)),
+    [conceitos],
+  )
 
   const [qfilter,  setQFilter]  = useState<QFilter>('todas')
+  const [errType,  setErrType]  = useState<ErrorType | 'sem' | null>(null)   // filtro por tipo de erro
   const [search,   setSearch]   = useState('')
   const [expanded, setExpanded] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<Questao | null>(null)
@@ -431,7 +487,7 @@ export function HistoricoQuestoes() {
 
   const filtered = useMemo(() => questoes
     .filter(q => {
-      if (qfilter === 'erros')    return !q.correto
+      if (qfilter === 'erros')    return !q.correto && (!errType || (errType === 'sem' ? !q.error_type : q.error_type === errType))
       if (qfilter === 'sem_tema') return !q.tema
       return true
     })
@@ -443,10 +499,31 @@ export function HistoricoQuestoes() {
         || (q.tema ?? '').toLowerCase().includes(s)
         || (q.enunciado ?? '').toLowerCase().includes(s)
     }),
-  [questoes, qfilter, search])
+  [questoes, qfilter, search, errType])
 
   const semTemaCount = questoes.filter(q => !q.tema).length
   const errosCount   = questoes.filter(q => !q.correto).length
+
+  // Raio-X dos erros: por tipo e as matérias que mais erram
+  const xray = useMemo(() => {
+    const erros  = questoes.filter(q => !q.correto)
+    const byType = new Map<ErrorType | 'sem', number>()
+    const byMat  = new Map<string, { disc: string; mat: string; n: number }>()
+    for (const q of erros) {
+      const t = (q.error_type as ErrorType | null) ?? 'sem'
+      byType.set(t, (byType.get(t) ?? 0) + 1)
+      const k = `${q.disc}__${q.mat}`
+      const m = byMat.get(k) ?? { disc: q.disc, mat: q.mat, n: 0 }
+      m.n++
+      byMat.set(k, m)
+    }
+    return {
+      total: erros.length,
+      types: [...byType.entries()].sort((a, b) => b[1] - a[1]),
+      mats:  [...byMat.values()].sort((a, b) => b.n - a.n).slice(0, 3),
+      virou: erros.filter(q => viraram.has(q.id)).length,
+    }
+  }, [questoes, viraram])
 
   return (
     <>
@@ -469,6 +546,55 @@ export function HistoricoQuestoes() {
           </div>
         </div>
 
+        {/* Raio-X dos erros */}
+        {xray.total > 0 && (
+          <div className="bg-surface border border-border rounded-card p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="text-[11px] font-black uppercase tracking-wider text-muted">Raio-X dos erros</div>
+              <div className="text-[11px] text-muted">
+                📌 {xray.virou} de {xray.total} já viraram conceito
+              </div>
+            </div>
+            {/* Barra por tipo */}
+            <div className="flex h-2.5 rounded-full overflow-hidden bg-surface3">
+              {xray.types.map(([t, n]) => (
+                <div key={t} style={{ width: `${(n / xray.total) * 100}%` }}
+                  className={t === 'sem' ? 'bg-surface2' : ERROR_BAR[t]}
+                  title={`${t === 'sem' ? 'Sem tipo' : ERROR_BADGE[t].label}: ${n}`} />
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {xray.types.map(([t, n]) => {
+                const active = qfilter === 'erros' && errType === t
+                return (
+                  <button key={t}
+                    onClick={() => { setQFilter('erros'); setErrType(active ? null : t) }}
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded border transition-all ${
+                      t === 'sem' ? 'bg-surface2 text-muted border-border' : ERROR_BADGE[t].cls
+                    } ${active ? 'ring-1 ring-offset-0 ring-current' : 'opacity-90 hover:opacity-100'}`}>
+                    {t === 'sem' ? 'Sem tipo' : ERROR_BADGE[t].label} · {n} ({Math.round((n / xray.total) * 100)}%)
+                  </button>
+                )
+              })}
+            </div>
+            {xray.mats.length > 0 && (
+              <div className="text-[11px] text-muted">
+                Onde mais erra:{' '}
+                {xray.mats.map((m, i) => (
+                  <span key={`${m.disc}__${m.mat}`}>
+                    {i > 0 && ' · '}
+                    <button onClick={() => { setQFilter('erros'); setErrType(null); setSearch(m.mat) }}
+                      className="font-bold text-text hover:text-primary hover:underline">
+                      {m.mat}
+                    </button>{' '}
+                    <span className="text-danger font-bold">{m.n}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Formulário de registro */}
         <QuickRegisterForm existingTemas={existingTemas} />
 
@@ -481,7 +607,7 @@ export function HistoricoQuestoes() {
           ] as { value: QFilter; label: string }[]).map(f => (
             <button
               key={f.value}
-              onClick={() => setQFilter(f.value)}
+              onClick={() => { setQFilter(f.value); setErrType(null) }}
               className={`text-[11px] font-bold px-3 py-1.5 rounded-full border transition-colors ${
                 qfilter === f.value
                   ? 'bg-primary text-white border-primary'
@@ -522,6 +648,7 @@ export function HistoricoQuestoes() {
                 <div key={q.id}>
                   <QuestaoRow
                     q={q}
+                    virouConceito={viraram.has(q.id)}
                     isExpanded={expanded === q.id}
                     onToggle={() => setExpanded(prev => prev === q.id ? null : q.id)}
                     onDelete={() => setDeleting(q)}
@@ -529,6 +656,7 @@ export function HistoricoQuestoes() {
                   {expanded === q.id && (
                     <ClassifyPanel
                       questao={q}
+                      virouConceito={viraram.has(q.id)}
                       existingTemas={existingTemas}
                       onClose={() => setExpanded(null)}
                       onSave={updates => updateQuestao(q.id, updates)}

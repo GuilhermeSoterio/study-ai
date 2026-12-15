@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useStore } from '@/store'
 import { localDate } from '@/lib/utils'
 import type { Session } from '@/types'
@@ -511,7 +512,9 @@ function HistoricoSessoes() {
 // ── Root ──────────────────────────────────────────────────────────────────────
 
 export function Historico() {
-  const [subTab, setSubTab] = useState<SubTab>('sessoes')
+  // Pode abrir direto numa sub-aba (ex.: voltar do "Virar conceito" ao caderno de erros)
+  const initialSub = (useLocation().state as { sub?: SubTab } | null)?.sub
+  const [subTab, setSubTab] = useState<SubTab>(initialSub ?? 'sessoes')
 
   return (
     <div className="space-y-3">
