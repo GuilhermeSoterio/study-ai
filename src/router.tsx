@@ -16,6 +16,7 @@ import { QuestionDecks } from '@/components/questions/QuestionDecks'
 import { Conquistas }    from '@/components/conquistas/Conquistas'
 import { Admin }         from '@/components/admin/Admin'
 import { Configuracao }   from '@/components/config/Configuracao'
+import { Grupo }          from '@/components/grupo/Grupo'
 
 export const router = createHashRouter([
   {
@@ -34,6 +35,7 @@ export const router = createHashRouter([
       { path: 'notas',         element: <Caderno /> },
       { path: 'patentes',         element: <Patentes /> },
       { path: 'conquistas',       element: <Conquistas /> },
+      { path: 'grupo',            element: <Grupo /> },
       { path: 'ranking',          element: <Leaderboard /> },
       { path: 'perfil/:userId',   element: <PerfilUsuario /> },
       { path: 'admin',            element: <Admin /> },

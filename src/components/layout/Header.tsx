@@ -5,7 +5,7 @@ import {
   SquaresFour, Notebook,
   CalendarBlank,
   BookBookmark, Medal, UserCircle,
-  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks, ShieldCheck, Gear,
+  Sun, Moon, SignOut, Trophy, Crown, Bank, Brain, Lightning, ListChecks, ShieldCheck, Gear, UsersThree,
   type Icon,
 } from '@phosphor-icons/react'
 import { useStore } from '@/store'
@@ -57,6 +57,14 @@ const GROUPS: Group[] = [
     Icon: Crown,
     items: [
       { path: '/conquistas', label: 'Conquistas', Icon: Crown },
+    ],
+  },
+  {
+    id: 'grupo',
+    label: 'Grupo',
+    Icon: UsersThree,
+    items: [
+      { path: '/grupo', label: 'Grupo', Icon: UsersThree },
     ],
   },
   {
