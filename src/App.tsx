@@ -1,11 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
-import { supabase } from '@/lib/supabase'
+import { supabase, RECOVERY_KEY } from '@/lib/supabase'
+import { toast } from '@/store/toastStore'
 import { useStore } from '@/store'
 import { setBackendToken } from '@/lib/backendApi'
 import { useTrackLastSeen } from '@/lib/admin'
 import { Header }          from '@/components/layout/Header'
 import { Login }           from '@/components/layout/Login'
+import { NovaSenha }       from '@/components/layout/NovaSenha'
 import { RankingSidebar }  from '@/components/layout/RankingSidebar'
 import { ErrorBoundary }   from '@/components/ui/ErrorBoundary'
 import { Toasts }          from '@/components/ui/Toast'
@@ -18,10 +20,16 @@ export default function App() {
   const loading = useStore(s => s.loading)
   const loadAll = useStore(s => s.loadAll)
   useTrackLastSeen(userId)   // último acesso, visto pelo administrador
+  // Veio pelo link de "esqueci minha senha": pede a senha nova antes do app
+  const [recovering, setRecovering] = useState(() => sessionStorage.getItem(RECOVERY_KEY) === '1')
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setBackendToken(session?.access_token ?? null)
+      if (event === 'PASSWORD_RECOVERY') {
+        sessionStorage.setItem(RECOVERY_KEY, '1')
+        setRecovering(true)
+      }
       if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') loadAll()
       // Sessão encerrada por fora (logout em outra aba, login expirado): volta ao
       // login em vez de seguir com a tela aberta e as chamadas falhando.
@@ -35,6 +43,14 @@ export default function App() {
   if (loading) return <LoadingScreen />
 
   if (!userId) return <Login />
+
+  if (recovering) {
+    return <NovaSenha onDone={() => {
+      sessionStorage.removeItem(RECOVERY_KEY)
+      setRecovering(false)
+      toast.success('Senha alterada!')
+    }} />
+  }
 
   return (
     <div className="flex min-h-screen bg-bg">
