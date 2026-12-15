@@ -4,7 +4,8 @@ import { supabase } from '@/lib/supabase'
 import { useStore } from '@/store'
 import { useIsAdmin, type AdminUserRow, type ActivityRow } from '@/lib/admin'
 import { formatDuration } from '@/lib/reviewTime'
-import { localDate, studyNow, STUDY_DAY_START_HOUR } from '@/lib/utils'
+import { localDate, studyNow, STUDY_DAY_START_HOUR, timeAgo } from '@/lib/utils'
+import { extState, EXT_STATE_META } from '@/lib/extensionHealth'
 import { ConcursoBadge } from '@/components/ranking/ConcursoBadge'
 
 // Painel do Administrador: quando cada usuário entrou, estudou questões e
@@ -13,16 +14,7 @@ import { ConcursoBadge } from '@/components/ranking/ConcursoBadge'
 
 // ── Datas ─────────────────────────────────────────────────────────────────────
 
-function ago(iso: string | null): string {
-  if (!iso) return '—'
-  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
-  if (min < 1)  return 'agora'
-  if (min < 60) return `há ${min} min`
-  const h = Math.floor(min / 60)
-  if (h < 24)   return `há ${h}h`
-  const d = Math.floor(h / 24)
-  return d === 1 ? 'ontem' : `há ${d} dias`
-}
+const ago = timeAgo
 
 const fmtFull = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca'
@@ -107,6 +99,7 @@ export function Admin() {
                 <th className="text-right font-bold px-3 py-2">Hoje</th>
                 <th className="text-right font-bold px-3 py-2">7 dias</th>
                 <th className="text-right font-bold px-3 py-2">Revisão 7d</th>
+                <th className="text-left font-bold px-3 py-2">Extensão</th>
               </tr>
             </thead>
             <tbody>
@@ -134,6 +127,27 @@ export function Admin() {
                     <td className="px-3 py-2 text-right tabular-nums font-bold text-text">{Number(u.questions_today)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-text">{Number(u.questions_7d)}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-text">{formatDuration(Number(u.review_seconds_7d))}</td>
+                    {(() => {
+                      const hb = u.ext_last_seen_at === undefined ? null : {
+                        version: u.ext_version ?? null, last_seen_at: u.ext_last_seen_at ?? null,
+                        last_ok_at: u.ext_last_ok_at ?? null, last_error_at: u.ext_last_error_at ?? null,
+                        last_error: u.ext_last_error ?? null,
+                      }
+                      const st = EXT_STATE_META[extState(hb)]
+                      return (
+                        <td className="px-3 py-2 whitespace-nowrap"
+                          title={[
+                            `${st.label}`,
+                            `Visto no QConcursos: ${fmtFull(hb?.last_seen_at ?? null)}`,
+                            `Último registro ok: ${fmtFull(hb?.last_ok_at ?? null)}`,
+                            hb?.last_error_at ? `Último erro (${fmtFull(hb.last_error_at)}): ${hb.last_error ?? ''}` : '',
+                          ].filter(Boolean).join('\n')}>
+                          <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: st.color }} />
+                          <span className="text-text">{hb?.version ? `v${hb.version}` : '—'}</span>
+                          <span className="text-muted ml-1">{hb?.last_seen_at ? ago(hb.last_seen_at) : ''}</span>
+                        </td>
+                      )
+                    })()}
                   </tr>
                 )
               })}

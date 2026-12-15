@@ -5,6 +5,7 @@ import { useStats } from '@/hooks/useStats'
 import { dueCount } from '@/lib/srs'
 import { studyNow, STUDY_DAY_START_HOUR } from '@/lib/utils'
 import { useMyReviewTime, formatDuration } from '@/lib/reviewTime'
+import { CURRENT_EXT_VERSION, extState, useExtensionHealth } from '@/lib/extensionHealth'
 
 // Faixa "Hoje": o ponto focal do painel. Meta do dia, sequência e a próxima ação.
 
@@ -56,6 +57,15 @@ export function TodayHero() {
   const { todayTotal, dailyPct, streak, bestStreak } = useStats()
   const left = useDayCountdown()
   const reviewTime = useMyReviewTime()   // null enquanto a tabela não existir
+  const extHb      = useExtensionHealth(useStore(s => s.userId))
+  // Aviso só quando há algo a fazer: versão antiga (ou nenhum sinal ainda, que é
+  // quem está numa versão sem o sinal) ou o último registro falhou.
+  const extState_  = extHb === undefined ? null : extState(extHb)
+  const extWarn    =
+    extState_ === 'com_erro'      ? '❌ A extensão falhou ao registrar sua última questão. Veja como resolver →' :
+    extState_ === 'desatualizada' || extHb === null
+                                  ? `⚠️ Atualize a extensão do QConcursos para a v${CURRENT_EXT_VERSION} →` :
+    null
 
   const done    = daily > 0 && todayTotal >= daily
   const missing = Math.max(0, daily - todayTotal)
@@ -126,6 +136,12 @@ export function TodayHero() {
           )}
         </div>
       </div>
+      {extWarn && (
+        <button onClick={() => navigate('/configuracao')}
+          className="mt-3 w-full text-left text-[12px] font-bold px-3 py-2 rounded-sm border border-warning/40 bg-warning/10 text-warning hover:bg-warning/15 transition-colors">
+          {extWarn}
+        </button>
+      )}
     </section>
   )
 }

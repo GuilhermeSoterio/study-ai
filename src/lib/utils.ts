@@ -137,3 +137,14 @@ export function edgePath(from: Pos, to: Pos): string {
   const cx = (x2 - x1) * 0.45
   return `M ${x1} ${y1} C ${x1 + cx} ${y1} ${x2 - cx} ${y2} ${x2} ${y2}`
 }
+/** "agora", "há 12 min", "há 3h", "ontem", "há 4 dias"; '—' sem data. */
+export function timeAgo(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (min < 1)  return 'agora'
+  if (min < 60) return `há ${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24)   return `há ${h}h`
+  const d = Math.floor(h / 24)
+  return d === 1 ? 'ontem' : `há ${d} dias`
+}

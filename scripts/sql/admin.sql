@@ -46,6 +46,8 @@ $func$;
 -- VISÃO GERAL: uma linha por usuário.
 -- p_today / p_week_start: dia de estudo de hoje e início da janela de 7 dias,
 -- calculados no app (o dia vira às 4h no fuso de quem olha).
+-- Versão mais nova (com as colunas da extensão) em extension-health.sql:
+-- se rodar este arquivo de novo, rode aquele depois.
 DROP FUNCTION IF EXISTS admin_users_overview(TEXT, TEXT);
 CREATE FUNCTION admin_users_overview(p_today TEXT, p_week_start TEXT)
 RETURNS TABLE (

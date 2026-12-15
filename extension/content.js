@@ -154,6 +154,34 @@ function getUserIdFromToken(token) {
   }
 }
 
+// ── Saúde da extensão ─────────────────────────────────────────────────────────
+// Avisa o app que a extensão está viva, em qual versão, e quando registrou ou
+// falhou pela última vez (tabela extension_heartbeats). Só preenche as colunas
+// enviadas: o upsert com merge-duplicates mantém as demais. Nunca bloqueia.
+async function heartbeat(patch, cfg) {
+  try {
+    const config = cfg || await getConfig();
+    if (!config.accessToken || !config.supabaseUrl) return;
+    const userId = getUserIdFromToken(config.accessToken);
+    if (!userId) return;
+    await fetch(`${config.supabaseUrl}/rest/v1/extension_heartbeats?on_conflict=user_id`, {
+      method: 'POST',
+      headers: {
+        'apikey': config.anonKey,
+        'Authorization': `Bearer ${config.accessToken}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({
+        user_id:      userId,
+        version:      chrome.runtime.getManifest().version,
+        last_seen_at: new Date().toISOString(),
+        ...patch
+      })
+    });
+  } catch {}
+}
+
 async function logQuestao(data, config) {
   const date = studyDay();
   const body = {
@@ -207,18 +235,27 @@ async function logQuestion(data) {
   if (data.errorType) body.error_type = data.errorType;
   if (data.tema)      body.tema       = data.tema;
 
-  const res = await fetch(`${config.supabaseUrl}/rest/v1/sessions`, {
-    method: 'POST',
-    headers: {
-      'apikey': config.anonKey,
-      'Authorization': `Bearer ${config.accessToken}`,
-      'Content-Type': 'application/json',
-      'Prefer': 'return=minimal'
-    },
-    body: JSON.stringify(body)
-  });
+  let res;
+  try {
+    res = await fetch(`${config.supabaseUrl}/rest/v1/sessions`, {
+      method: 'POST',
+      headers: {
+        'apikey': config.anonKey,
+        'Authorization': `Bearer ${config.accessToken}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=minimal'
+      },
+      body: JSON.stringify(body)
+    });
+  } catch (e) {
+    console.log('[StudyBI] Falha de rede:', e);
+    showToast('⚠️ Falha de rede ao registrar. Tente de novo.', '#ef4444');
+    heartbeat({ last_error_at: new Date().toISOString(), last_error: `rede: ${String(e && e.message || e).slice(0, 160)}` }, config);
+    return;
+  }
 
   if (res.ok) {
+    heartbeat({ last_ok_at: new Date().toISOString() }, config);
     // Só marca como registrada após sucesso
     logged.add(data.questionId);
     persistLogged();
@@ -242,6 +279,7 @@ async function logQuestion(data) {
   } else {
     const errText = await res.text().catch(() => '');
     console.log('[StudyBI] Erro API:', res.status, errText);
+    heartbeat({ last_error_at: new Date().toISOString(), last_error: `HTTP ${res.status}: ${errText.slice(0, 160)}` }, config);
     showToast('⚠️ Falha ao registrar. Reconecte na extensão.', '#ef4444');
   }
 }
@@ -868,6 +906,7 @@ function animateWidget(isCorrect) {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 renderWidget();
+heartbeat({});
 
 // Detecta paginação (mudança de URL sem reload)
 let lastUrl = location.href;

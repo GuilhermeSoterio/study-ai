@@ -60,6 +60,12 @@ export interface AdminUserRow {
   questions_7d:      number
   review_seconds_7d: number
   conceitos_total:   number
+  // Saúde da extensão (extension-health.sql; ausentes até o SQL rodar)
+  ext_version?:       string | null
+  ext_last_seen_at?:  string | null
+  ext_last_ok_at?:    string | null
+  ext_last_error_at?: string | null
+  ext_last_error?:    string | null
 }
 
 export type ActivityKind = 'questoes' | 'revisao' | 'conceito' | 'login'
