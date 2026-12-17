@@ -67,7 +67,7 @@ export function TodayHero() {
   const extWarn    =
     extState_ === 'com_erro'      ? '❌ A extensão falhou ao registrar sua última questão. Veja como resolver →' :
     extState_ === 'desatualizada' || extHb === null
-                                  ? `⚠️ Atualize a extensão do QConcursos para a v${CURRENT_EXT_VERSION} →` :
+                                  ? `⚠️ Atualize a extensão (QConcursos e Gran) para a v${CURRENT_EXT_VERSION} →` :
     null
 
   const done    = daily > 0 && todayTotal >= daily

@@ -5,7 +5,7 @@ import { useStore } from '@/store'
 import { timeAgo } from '@/lib/utils'
 import { CURRENT_EXT_VERSION, extState, EXT_STATE_META, useExtensionHealth } from '@/lib/extensionHealth'
 
-// Página de configuração. Por enquanto: baixar/atualizar a extensão do QConcursos.
+// Página de configuração: baixar/atualizar a extensão (QConcursos e Gran Questões).
 // O zip é gerado por `npm run pack:extension` (public/extension.zip) e servido
 // pelo próprio site; a versão vem do manifest da pasta extension/.
 
@@ -44,14 +44,14 @@ function ExtStatus() {
   const meta  = EXT_STATE_META[state]
   const text =
     state === 'ok'
-      ? <>Conectada na <strong>v{hb!.version}</strong>{hb!.last_ok_at ? <> · último registro {timeAgo(hb!.last_ok_at)}</> : <> · vista no QConcursos {timeAgo(hb!.last_seen_at)}</>}</>
+      ? <>Conectada na <strong>v{hb!.version}</strong>{hb!.last_ok_at ? <> · último registro {timeAgo(hb!.last_ok_at)}</> : <> · vista no site de questões {timeAgo(hb!.last_seen_at)}</>}</>
     : state === 'desatualizada'
       ? <>Você está na <strong>v{hb!.version}</strong>. Baixe a v{CURRENT_EXT_VERSION} abaixo e atualize.</>
     : state === 'com_erro'
       ? <>A última tentativa de registrar falhou ({fmt(hb!.last_error_at)}). Abra a extensão e clique em <strong>Reconectar</strong>; se continuar, baixe de novo abaixo.</>
       : hb
-        ? <>Nenhum sinal desde {fmt(hb.last_seen_at)}. Se você estudou no QConcursos nesse período, a extensão pode estar desligada ou deslogada.</>
-        : <>Ainda não recebemos sinal da sua extensão. Instale ou atualize para a v{CURRENT_EXT_VERSION} e abra uma questão no QConcursos.</>
+        ? <>Nenhum sinal desde {fmt(hb.last_seen_at)}. Se você estudou no QConcursos ou no Gran nesse período, a extensão pode estar desligada ou deslogada.</>
+        : <>Ainda não recebemos sinal da sua extensão. Instale ou atualize para a v{CURRENT_EXT_VERSION} e abra uma questão no QConcursos ou no Gran.</>
   return (
     <div className="flex items-start gap-2.5 rounded-sm px-3 py-2.5 border"
       style={{ borderColor: `${meta.color}66`, background: state === 'ok' ? 'rgba(63,138,92,0.08)' : 'rgba(255,255,255,0.02)' }}>
@@ -180,13 +180,13 @@ export function Configuracao() {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[15px] font-black text-text">Extensão do QConcursos</h2>
+              <h2 className="text-[15px] font-black text-text">Extensão do QConcursos e Gran</h2>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-success/40 bg-success/10 text-success">
                 versão mais recente: v{EXT_VERSION}
               </span>
             </div>
             <p className="text-[12px] text-muted mt-0.5">
-              Registra automaticamente as questões que você resolve no QConcursos.
+              Registra automaticamente as questões que você resolve no QConcursos e no Gran Questões.
             </p>
           </div>
         </div>
@@ -211,7 +211,7 @@ export function Configuracao() {
               No Chrome, abra <CopyChip text={CHROME_EXT} /> (cole na barra de endereço) e clique em
               <strong> ↻ recarregar</strong> no card da extensão.
             </Step>
-            <Step n={4}>Recarregue a página do QConcursos. Pronto.</Step>
+            <Step n={4}>Recarregue a página do QConcursos ou do Gran. Pronto.</Step>
           </ol>
         </div>
 

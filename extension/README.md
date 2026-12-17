@@ -1,6 +1,7 @@
-# Extensão AkatPosse · QConcursos
+# Extensão AkatPosse · QConcursos e Gran Questões
 
 Registra automaticamente no AkatPosse as questões respondidas no QConcursos
+e no Gran Questões (questoes.grancursosonline.com.br, desde a v1.13)
 (sessões, questões e erros).
 
 ## Instalar em qualquer máquina
@@ -56,3 +57,13 @@ Depois de recarregar, atualize (F5) as abas do QConcursos que estiverem abertas.
   Isso grava `public/extension.zip`, que vai junto no próximo deploy.
 - Disciplinas: `TREE_DISCS`/`DISC_ALIASES` em `content.js` precisam bater com os
   nomes de `src/lib/skillTreeSefaz.ts` (árvore atual).
+
+## Gran Questões (v1.13)
+
+- `gran-hook.js` roda no contexto da página (`world: MAIN`) e observa a resposta de
+  `PUT rota-api.grancursosonline.com.br/v2/questao/<id>/responder`
+  (`{ data: { resposta: "certa" | "errada" } }`). Avisa o `gran.js` por `postMessage`.
+- `gran.js` roda depois de `content.js` (mesmo mundo isolado) e reaproveita
+  `logQuestion`, `showErrorModal`, o widget e o toast. Lê disciplina/assunto,
+  banca, enunciado e gabarito do bloco `.ds-question` da questão.
+- As sessões entram com `source = 'Gran Questões'`.

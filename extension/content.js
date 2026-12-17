@@ -1,4 +1,8 @@
-// StudyBI · QConcursos content script
+// StudyBI · content script (QConcursos e Gran Questões)
+// No Gran, gran.js roda depois deste arquivo no mesmo contexto e reaproveita
+// as funções daqui (config, registro, modal de erro, widget, toast).
+const SITE = /(^|\.)grancursosonline\.com\.br$/.test(location.hostname) ? 'gran' : 'qc';
+const SITE_NAME = SITE === 'gran' ? 'Gran Questões' : 'QConcursos';
 console.log('[StudyBI] extensão ativa em', location.href);
 // Detecta respostas e envia para o Supabase do StudyBI
 
@@ -46,6 +50,7 @@ const DISC_ALIASES = {
   'direito comercial': 'Direito Empresarial',
   'administracao financeira e orcamentaria': 'Direito Financeiro',
   'afo': 'Direito Financeiro',
+  'administracao financeira e orcamentaria - afo': 'Direito Financeiro',
   'financas publicas': 'Direito Financeiro',
   'legislacao tributaria do distrito federal': 'Legislação Tributária do DF',
   'legislacao tributaria estadual': 'Legislação Tributária do DF',
@@ -185,7 +190,7 @@ async function heartbeat(patch, cfg) {
 async function logQuestao(data, config) {
   const date = studyDay();
   const body = {
-    id:         `qc_q_${data.questionId}_${Date.now()}`,
+    id:         `${SITE}_q_${data.questionId}_${Date.now()}`,
     user_id:    getUserIdFromToken(config.accessToken),
     ts:         Date.now(),
     date,
@@ -218,7 +223,7 @@ async function logQuestion(data) {
   }
 
   const date = studyDay();
-  const id = `qc_${data.questionId}_${Date.now()}`;
+  const id = `${SITE}_${data.questionId}_${Date.now()}`;
 
   const body = {
     id,
@@ -230,7 +235,7 @@ async function logQuestion(data) {
     total: 1,
     correct: data.correct ? 1 : 0,
     banca: data.banca,
-    source: 'QConcursos'
+    source: SITE_NAME
   };
   if (data.errorType) body.error_type = data.errorType;
   if (data.tema)      body.tema       = data.tema;
@@ -678,7 +683,8 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // ── Estratégia 1: clique no botão "Responder" ──
-document.addEventListener('click', (e) => {
+// (só no QConcursos; no Gran o veredito vem da resposta da API, em gran.js)
+if (SITE === 'qc') document.addEventListener('click', (e) => {
   const el = e.target;
   const text = (el.innerText || el.textContent || el.value || '').trim();
 
@@ -736,7 +742,7 @@ const observer = new MutationObserver(mutations => {
   }
 });
 
-observer.observe(document.body, { childList: true, subtree: true });
+if (SITE === 'qc') observer.observe(document.body, { childList: true, subtree: true });
 
 // ── Estatísticas da sessão ────────────────────────────────────────────────────
 const sessionStats = { total: 0, correct: 0, streak: 0, bestStreak: 0 };
