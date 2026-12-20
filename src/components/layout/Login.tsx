@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
 import { supabase, RECOVERY_LINK_ERROR } from '@/lib/supabase'
 import logo from '@/assets/logo.png'
 import { AkatsukiBackdrop } from '@/components/ui/AkatsukiBackdrop'
+import { pendingInvite, groupNameByCode } from '@/lib/grupos'
 
 export function Login() {
   const signIn = useStore(s => s.signIn)
@@ -13,6 +14,43 @@ export function Login() {
   // "Esqueci minha senha": manda o link de recuperação por e-mail
   const [forgot,  setForgot]  = useState(false)
   const [sent,    setSent]    = useState(false)
+  // Cadastro: quem chega por link de convite (#/convite/CODIGO) já abre aqui
+  const invite = pendingInvite()
+  const [signup,     setSignup]     = useState(!!invite)
+  const [name,       setName]       = useState('')
+  const [inviteName, setInviteName] = useState<string | null>(null)
+  const [confirmTo,  setConfirmTo]  = useState<string | null>(null)
+
+  useEffect(() => {
+    if (invite) groupNameByCode(invite).then(setInviteName)
+  }, [invite])
+
+  async function handleSignup(e: React.FormEvent) {
+    e.preventDefault()
+    if (password.length < 6) { setError('A senha precisa ter pelo menos 6 caracteres.'); return }
+    setLoading(true)
+    setError('')
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/`,
+        // O banco cria o perfil com esse nome e, com convite, já põe no grupo
+        data: { display_name: name.trim(), ...(invite ? { invite } : {}) },
+      },
+    })
+    setLoading(false)
+    if (error) {
+      setError(/registered|already/i.test(error.message) ? 'Esse e-mail já tem conta. Entre com sua senha.'
+        : /rate|seconds/i.test(error.message) ? 'Muitas tentativas. Aguarde um minuto e tente de novo.'
+        : /password/i.test(error.message) ? 'Senha fraca. Use pelo menos 6 caracteres, misturando letras e números.'
+        : 'Não foi possível criar a conta agora. Tente de novo.')
+      return
+    }
+    // Sem sessão = o Supabase pede confirmação por e-mail antes do primeiro login
+    if (!data.session) setConfirmTo(email.trim())
+    // Com sessão, o onAuthStateChange (App.tsx) entra no app sozinho
+  }
 
   async function sendReset(e: React.FormEvent) {
     e.preventDefault()
@@ -70,7 +108,51 @@ export function Login() {
           </p>
         )}
 
-        {forgot ? (
+        {invite && inviteName && !forgot && (
+          <p className="text-[13px] text-center text-text/90 border border-primary/30 bg-primary/10 rounded-sm px-3 py-2">
+            Você foi convidado para o grupo <strong>{inviteName}</strong> 🔥
+          </p>
+        )}
+
+        {confirmTo ? (
+          <div className="space-y-4 text-center">
+            <p className="text-[13px] text-text/90">
+              Quase lá! Enviamos um link de confirmação para <strong>{confirmTo}</strong>.
+              Abra o e-mail e clique no link para entrar. Confira também o spam.
+            </p>
+            <button onClick={() => { setConfirmTo(null); setSignup(false) }}
+              className="text-[12px] font-bold text-primary hover:underline">Já confirmei · Entrar</button>
+          </div>
+        ) : signup && !forgot ? (
+          <form onSubmit={handleSignup} className="space-y-4">
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-widest text-muted">Seu nome</label>
+              <input value={name} onChange={e => setName(e.target.value)} maxLength={40} autoFocus
+                placeholder="Como o grupo vai te ver"
+                className="w-full bg-surface2 border border-border rounded-sm px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary2" required />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-widest text-muted">E-mail</label>
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+                className="w-full bg-surface2 border border-border rounded-sm px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary2" required />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-widest text-muted">Senha</label>
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)} minLength={6}
+                placeholder="Mínimo de 6 caracteres"
+                className="w-full bg-surface2 border border-border rounded-sm px-3 py-2.5 text-sm text-text focus:outline-none focus:border-primary2" required />
+            </div>
+            {error && <p className="text-danger text-sm">{error}</p>}
+            <button type="submit" disabled={loading}
+              className="w-full bg-gradient-to-r from-primary2 via-primary to-primary2 text-white font-bold uppercase tracking-widest py-2.5 rounded-sm shadow-[0_8px_24px_-8px_rgba(200,32,47,0.7)] hover:brightness-110 disabled:opacity-50 transition">
+              {loading ? 'Criando…' : 'Criar conta grátis'}
+            </button>
+            <button type="button" onClick={() => { setSignup(false); setError('') }}
+              className="w-full text-[12px] text-muted hover:text-text">
+              Já tenho conta · <span className="font-bold text-primary">Entrar</span>
+            </button>
+          </form>
+        ) : forgot ? (
           sent ? (
             <div className="space-y-4 text-center">
               <p className="text-[13px] text-text/90">
@@ -133,6 +215,12 @@ export function Login() {
             className="w-full text-[12px] text-muted hover:text-text">
             Esqueci minha senha
           </button>
+          <div className="pt-2 border-t border-border text-center">
+            <button type="button" onClick={() => { setSignup(true); setError('') }}
+              className="text-[13px] text-muted hover:text-text">
+              Não tem conta? <span className="font-bold text-primary">Criar conta grátis</span>
+            </button>
+          </div>
         </form>
         )}
       </div>

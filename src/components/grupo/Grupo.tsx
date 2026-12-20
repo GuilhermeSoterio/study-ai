@@ -6,6 +6,8 @@ import { useStore } from '@/store'
 import { useToastStore } from '@/store/toastStore'
 import { localDate, studyNow, timeAgo } from '@/lib/utils'
 import { EMOJIS, cardKey, type FeedCard, type FeedEmoji } from '@/lib/feed'
+import { useMyGroup } from '@/lib/grupos'
+import { MyGroupCard } from './GroupGate'
 
 // Aba Grupo: o que o grupo estudou nos últimos 7 dias, montado sozinho a partir
 // do que a extensão registra. Ninguém posta nada; os amigos só reagem.
@@ -90,6 +92,7 @@ export function Grupo() {
   const navigate = useNavigate()
   const me       = useStore(s => s.userId)
   const addToast = useToastStore(s => s.addToast)
+  const { group, setGroup } = useMyGroup(me)
   const [cards, setCards]     = useState<FeedCard[] | null>(null)
   const [names, setNames]     = useState<Map<string, string>>(new Map())
   const [error, setError]     = useState<string | null>(null)
@@ -172,6 +175,8 @@ export function Grupo() {
           Atualizar
         </button>
       </div>
+
+      {group && <MyGroupCard group={group} onChange={setGroup} />}
 
       {error && (
         <div className="text-[13px] px-4 py-3 rounded-card border border-warning/40 bg-warning/10 text-warning">{error}</div>

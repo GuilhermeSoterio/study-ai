@@ -14,12 +14,16 @@ import { Toasts }          from '@/components/ui/Toast'
 import { LoadingScreen }   from '@/components/ui/LoadingScreen'
 import { DailyRecapModal } from '@/components/dashboard/DailyRecapModal'
 import { AkatsukiBackdrop } from '@/components/ui/AkatsukiBackdrop'
+import { GroupOnboarding, InviteConfirm } from '@/components/grupo/GroupGate'
+import { useMyGroup } from '@/lib/grupos'
 
 export default function App() {
   const userId  = useStore(s => s.userId)
   const loading = useStore(s => s.loading)
   const loadAll = useStore(s => s.loadAll)
   useTrackLastSeen(userId)   // último acesso, visto pelo administrador
+  // Grupo de estudo: sem grupo, a pessoa cria um ou entra com código antes do app
+  const { group, unavailable } = useMyGroup(userId)
   // Veio pelo link de "esqueci minha senha": pede a senha nova antes do app
   const [recovering, setRecovering] = useState(() => sessionStorage.getItem(RECOVERY_KEY) === '1')
 
@@ -52,6 +56,10 @@ export default function App() {
     }} />
   }
 
+  if (group === undefined) return <LoadingScreen />
+  // unavailable = SQL de grupos ainda não rodado: segue o app como antes
+  if (group === null && !unavailable) return <GroupOnboarding />
+
   return (
     <div className="flex min-h-screen bg-bg">
       <AkatsukiBackdrop />
@@ -68,6 +76,7 @@ export default function App() {
       </div>
       <Toasts />
       <DailyRecapModal />
+      {group && <InviteConfirm group={group} />}
     </div>
   )
 }

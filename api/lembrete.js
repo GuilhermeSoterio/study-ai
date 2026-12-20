@@ -45,7 +45,10 @@ export default async function handler(req, res) {
   if (!subs?.length) return res.json({ sent: 0, users: 0 })
 
   // Dias estudados de todos (sessões com questões + ajustes de streak_fixes)
-  const { data: extras, error: exErr } = await db.rpc('get_ranking_extras', { p_since: null })
+  // _get_ranking_extras_all = todos os usuários (scripts/sql/grupos.sql); get_ranking_extras
+  // passou a filtrar pelo grupo de quem chama. Antes do SQL de grupos, só existe a antiga.
+  let { data: extras, error: exErr } = await db.rpc('_get_ranking_extras_all', { p_since: null })
+  if (exErr?.code === 'PGRST202') ({ data: extras, error: exErr } = await db.rpc('get_ranking_extras', { p_since: null }))
   if (exErr) return res.status(500).json({ error: exErr.message })
   const daysOf = new Map((extras ?? []).map(r => [r.user_id, new Set(r.study_days ?? [])]))
 
