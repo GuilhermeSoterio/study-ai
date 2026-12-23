@@ -7,6 +7,7 @@ import { SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import { SEEDF_DISC } from '@/lib/skillTreeSeedf'
 import { COFEN_DISC } from '@/lib/skillTreeCofen'
 import { CONFEF_DISC } from '@/lib/skillTreeConfef'
+import { APOIO_DISC } from '@/lib/skillTreeApoio'
 import type { TNode } from '@/components/personagem/types'
 import type { CharacterData, Session, SessionStat, StatsReset, MatLevels, Questao } from '@/types'
 import { createAuthSlice }       from './slices/authSlice'
@@ -236,8 +237,8 @@ export const useStore = create<AppState>()((...a) => ({
     // que suas matérias apareçam nos seletores mesmo com o backend offline.
     // SEFAZ DF (foco atual) idem, e entra primeiro.
     // SEEDF (Pedagogia) também, para quem estuda para a Secretaria de Educação.
-    // Cofen (Arquivista) e CONFEF (Agente Administrativo) idem.
-    const codeDisc = mergeDisc(mergeDisc(mergeDisc(mergeDisc(structuredClone(SEFAZ_DISC), BACEN_DISC), SEEDF_DISC), COFEN_DISC), CONFEF_DISC)
+    // Cofen (Arquivista), CONFEF (Agente Administrativo) e Apoio Administrativo idem.
+    const codeDisc = mergeDisc(mergeDisc(mergeDisc(mergeDisc(mergeDisc(structuredClone(SEFAZ_DISC), BACEN_DISC), SEEDF_DISC), COFEN_DISC), CONFEF_DISC), APOIO_DISC)
     const baseDisc = hasTree ? mergeDisc(treeDisc, codeDisc) : codeDisc
     const extraDisc = hasTree
       ? (discData ?? DEFAULT_DISC)

@@ -6,6 +6,7 @@ import { SKILL_FOREST_SEFAZ, SEFAZ_DISC } from '@/lib/skillTreeSefaz'
 import { SKILL_FOREST_SEEDF, SEEDF_DISC } from '@/lib/skillTreeSeedf'
 import { SKILL_FOREST_COFEN, COFEN_DISC } from '@/lib/skillTreeCofen'
 import { SKILL_FOREST_CONFEF, CONFEF_DISC } from '@/lib/skillTreeConfef'
+import { SKILL_FOREST_APOIO, APOIO_DISC } from '@/lib/skillTreeApoio'
 import { SKILL_FOREST } from '@/lib/skillTreeData'
 import type { TNode } from './types'
 import type { CharacterData, SessionStat } from '@/types'
@@ -133,11 +134,12 @@ function Achievements({ achievements }: { achievements: CharacterData['achieveme
 
 // ── Concursos ─────────────────────────────────────────────────────────────────
 
-type Concurso = 'sefaz' | 'seedf' | 'cofen' | 'confef' | 'sedes' | 'bacen'
+type Concurso = 'sefaz' | 'seedf' | 'apoio' | 'cofen' | 'confef' | 'sedes' | 'bacen'
 
 const CONCURSOS: { id: Concurso; label: string }[] = [
   { id: 'sefaz', label: '🧾 SEFAZ DF' },
   { id: 'seedf', label: '🍎 SEEDF' },
+  { id: 'apoio', label: '📋 Apoio Adm.' },
   { id: 'cofen', label: '🗄️ Cofen' },
   { id: 'confef', label: '🏋️ CONFEF' },
   { id: 'bacen', label: '🏦 BACEN' },
@@ -163,6 +165,7 @@ const BACEN_KEYS = new Set([
   ...keysOf(SEEDF_DISC).filter(k => !SEDES_KEYS.has(k)),
   ...keysOf(COFEN_DISC).filter(k => !SEDES_KEYS.has(k)),
   ...keysOf(CONFEF_DISC).filter(k => !SEDES_KEYS.has(k)),
+  ...keysOf(APOIO_DISC).filter(k => !SEDES_KEYS.has(k)),
 ])
 
 function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> {
@@ -176,7 +179,7 @@ function withoutBacen(disc: Record<string, string[]>): Record<string, string[]> 
 
 function loadConcurso(): Concurso {
   const saved = localStorage.getItem(LS_KEY)
-  return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' || saved === 'seedf' || saved === 'cofen' || saved === 'confef' ? saved : 'sefaz'
+  return saved === 'bacen' || saved === 'sedes' || saved === 'sefaz' || saved === 'seedf' || saved === 'cofen' || saved === 'confef' || saved === 'apoio' ? saved : 'sefaz'
 }
 
 // Sessões registradas com uma disciplina que não existe na árvore (ex.: o nome do
@@ -267,6 +270,7 @@ export function PersonagemV2() {
          : concurso === 'seedf' ? SKILL_FOREST_SEEDF
          : concurso === 'cofen' ? SKILL_FOREST_COFEN
          : concurso === 'confef' ? SKILL_FOREST_CONFEF
+         : concurso === 'apoio' ? SKILL_FOREST_APOIO
          : concurso === 'bacen' ? SKILL_FOREST_BACEN
          : discToForest(withoutBacen(disc))),
     [concurso, disc],
